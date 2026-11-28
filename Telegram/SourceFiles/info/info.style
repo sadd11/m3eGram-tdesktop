@@ -648,8 +648,8 @@ infoMembersList: PeerList(defaultPeerList) {
 		statusPosition: point(79px, 31px);
 		checkbox: RoundImageCheckbox(defaultPeerListCheckbox) {
 			selectExtendTwice: 1px;
-			imageRadius: 21px;
-			imageSmallRadius: 19px;
+			imageRadius: 20px;
+			imageSmallRadius: 16px;
 			check: RoundCheckbox(defaultPeerListCheck) {
 				size: 0px;
 			}

@@ -761,7 +761,7 @@ detailedSettingsButtonStyle: DetailedSettingsButtonStyle {
 	description: FlatLabel(defaultFlatLabel) {
 		textFg: windowSubTextFg;
 	}
-	iconRadius: 10px;
+	iconRadius: 12px;
 	iconPadding: 6px;
 	iconForegroundPadding: 3px;
 	descriptionTopSkip: 0px;

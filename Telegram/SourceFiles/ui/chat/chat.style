@@ -1141,7 +1141,7 @@ UniqueGiftMessageBubble {
 chatUniqueMessageBubble: UniqueGiftMessageBubble {
 	textPadding: margins(6px, 6px, 6px, 6px);
 	avatarSize: 20px;
-	radius: 10px;
+	radius: 16px;
 	tailSize: size(4px, 5px);
 }
 chatUniqueMessagePadding: margins(22px, 6px, 22px, 7px);
@@ -1216,7 +1216,7 @@ ChatTabsVertical {
 
 chatTabsVertical: ChatTabsVertical {
 	barStroke: 8px;
-	barRadius: 4px;
+	barRadius: 8px;
 	barFg: sliderBgActive;
 	nameStyle: TextStyle(defaultTextStyle) {
 		font: font(10px);
@@ -1237,7 +1237,7 @@ chatTabsVertical: ChatTabsVertical {
 
 chatTabsOutlineHorizontal: ChatTabsOutline {
 	stroke: 8px;
-	radius: 4px;
+	radius: 8px;
 	fg: sliderBgActive;
 	skip: 8px;
 }
@@ -1283,8 +1283,8 @@ groupMembersWidgetList: PeerList(defaultPeerList) {
 		statusPosition: point(68px, 31px);
 		checkbox: RoundImageCheckbox(defaultPeerListCheckbox) {
 			selectExtendTwice: 1px;
-			imageRadius: 21px;
-			imageSmallRadius: 19px;
+			imageRadius: 20px;
+			imageSmallRadius: 16px;
 			check: RoundCheckbox(defaultPeerListCheck) {
 				size: 0px;
 			}

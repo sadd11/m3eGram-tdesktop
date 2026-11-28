@@ -169,8 +169,8 @@ premiumIconAccounts: icon {{ "limits/accounts", settingsIconFg }};
 premiumIconBoost: icon {{ "limits/boost", settingsIconFg }};
 
 premiumAccountsCheckbox: RoundImageCheckbox(defaultPeerListCheckbox) {
-	imageRadius: 27px;
-	imageSmallRadius: 23px;
+	imageRadius: 28px;
+	imageSmallRadius: 20px;
 	check: RoundCheckbox(defaultRoundCheckbox) {
 		size: 0px;
 	}
@@ -223,7 +223,7 @@ premiumGiftOption: PremiumOption {
 	rowHeight: 56px;
 
 	borderWidth: 2px;
-	borderRadius: 9px;
+	borderRadius: 12px;
 
 	subtitleTop: 7px;
 	textLeft: 53px;

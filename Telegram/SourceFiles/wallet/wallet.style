@@ -272,7 +272,7 @@ walletTabsSlider: SettingsSlider(defaultTabsSlider) {
 walletRowsTitle: SettingsSlider(walletTabsSlider) {
 	barFgActive: transparent;
 }
-walletCollectibleThumbRadius: 6px;
+walletCollectibleThumbRadius: 8px;
 walletCollectibleTitleStyle: TextStyle(defaultTextStyle) {
 	font: font(14px);
 }
@@ -299,7 +299,7 @@ walletChipTextSkip: 12px;
 walletChipPadding: margins(0px, 0px, 12px, 0px);
 walletRowAddressChipInset: 4px;
 walletRowAddressChipSkip: 3px;
-walletRowAddressChipRadius: 4px;
+walletRowAddressChipRadius: 8px;
 
 walletDetailsBox: Box(giveawayGiftCodeBox) {
 	bg: windowBgOver;
@@ -634,7 +634,7 @@ walletBackupQuizFieldsBottomSkip: 8px;
 walletBackupUpdateCheckboxMargin: margins(24px, 0px, 24px, 8px);
 walletBackupNoteMargin: margins(0px, 4px, 0px, 8px);
 walletBackupNotePadding: margins(12px, 10px, 12px, 10px);
-walletBackupNoteRadius: 10px;
+walletBackupNoteRadius: 12px;
 walletBackupNoteBg: windowBgOver;
 walletBackupNoteLabel: FlatLabel(defaultFlatLabel) {
 	minWidth: 200px;

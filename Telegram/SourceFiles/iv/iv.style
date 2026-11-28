@@ -118,7 +118,7 @@ ivEditorSuggestionsSkip: 4px;
 ivEditorSuggestionsShortcutSkip: 12px;
 ivEditorSuggestionsPadding: margins(0px, 5px, 0px, 5px);
 ivEditorSuggestionsQueryPadding: margins(4px, 2px, 4px, 2px);
-ivEditorSuggestionsQueryRadius: 4px;
+ivEditorSuggestionsQueryRadius: 8px;
 ivEditorSuggestionsRadius: 8px;
 ivEditorSuggestionsScroll: ScrollArea(defaultSolidScroll) {
 	deltax: 3px;
@@ -718,7 +718,7 @@ defaultMarkdownDisplayMath: MarkdownDisplayMath {
 	fg: windowFg;
 	fallbackStyle: defaultMarkdownDisplayMathFallbackStyle;
 	fallbackBg: windowBgOver;
-	fallbackRadius: 6px;
+	fallbackRadius: 12px;
 	fallbackPadding: margins(10px, 12px, 10px, 12px);
 	overflowWidth: 4px;
 	overflowFg: windowSubTextFg;
@@ -781,7 +781,7 @@ defaultMarkdownDetails: MarkdownDetails {
 	headerBg: windowBgOver;
 	bodyBg: windowBg;
 	summaryFg: windowFg;
-	radius: 6px;
+	radius: 12px;
 	summaryStyle: defaultMarkdownDetailsSummaryStyle;
 	icon: icon {{ "history_down_arrow", windowSubTextFg }};
 	iconSkip: 8px;
@@ -849,7 +849,7 @@ defaultMarkdownAudio: MarkdownAudio {
 	border: 1px;
 	borderFg: inputBorderFg;
 	bg: windowBgOver;
-	radius: 6px;
+	radius: 12px;
 	titleStyle: defaultMarkdownAudioTitleStyle;
 	titleFg: windowFg;
 	subtitleStyle: defaultMarkdownAudioSubtitleStyle;

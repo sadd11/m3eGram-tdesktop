@@ -10,7 +10,7 @@ using "boxes/boxes.style";
 aiComposeBoxStyleTabsSkip: 8px;
 aiComposeTabsBg: boxBg;
 aiComposeTabsHeight: 58px;
-aiComposeTabsRadius: 29px;
+aiComposeTabsRadius: 28px;
 aiComposeTabsPadding: margins(6px, 6px, 6px, 6px);
 aiComposeTabsSkip: 4px;
 aiComposeTabButtonBgActive: aiComposeButtonBgActive;

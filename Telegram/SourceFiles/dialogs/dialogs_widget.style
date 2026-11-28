@@ -63,4 +63,4 @@ dialogsCommunityRequestsBubbleHeight: 44px;
 dialogsCommunityRequestsBubbleIconMargin: 9px;
 dialogsCommunityRequestsBubbleTextSkip: 48px;
 dialogsCommunityRequestsBubbleRightInset: 9px;
-dialogsCommunityRequestsBubbleRadius: 11px;
+dialogsCommunityRequestsBubbleRadius: 12px;

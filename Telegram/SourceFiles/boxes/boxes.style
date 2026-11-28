@@ -120,7 +120,7 @@ shareBoxListItem: PeerListItem(defaultPeerListItem) {
 	nameFgChecked: windowActiveTextFg;
 	checkbox: RoundImageCheckbox(defaultPeerListCheckbox) {
 		imageRadius: 28px;
-		imageSmallRadius: 24px;
+		imageSmallRadius: 20px;
 	}
 }
 
@@ -435,8 +435,8 @@ contactsWithStories: PeerList(peerListBox) {
 		statusPosition: point(70px, 27px);
 
 		checkbox: RoundImageCheckbox(defaultPeerListCheckbox) {
-			imageRadius: 21px;
-			imageSmallRadius: 18px;
+			imageRadius: 20px;
+			imageSmallRadius: 16px;
 			check: RoundCheckbox(defaultPeerListCheck) {
 				size: 0px;
 			}

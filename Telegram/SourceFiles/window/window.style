@@ -274,8 +274,8 @@ windowFilterSmallItem: PeerListItem(defaultPeerListItem) {
 	namePosition: point(59px, 14px);
 	photoSize: 34px;
 	checkbox: RoundImageCheckbox(defaultPeerListCheckbox) {
-		imageRadius: 17px;
-		imageSmallRadius: 14px;
+		imageRadius: 20px;
+		imageSmallRadius: 16px;
 	}
 }
 windowFilterSmallList: PeerList(defaultPeerList) {

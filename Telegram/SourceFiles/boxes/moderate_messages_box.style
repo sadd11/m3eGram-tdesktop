@@ -30,7 +30,7 @@ moderateBoxDividerLabel: FlatLabel(boxDividerLabel) {
 }
 moderateCommonGroupsCheckbox: RoundImageCheckbox(defaultPeerListCheckbox) {
 	imageRadius: 12px;
-	imageSmallRadius: 11px;
+	imageSmallRadius: 12px;
 	selectWidth: 2px;
 	check: RoundCheckbox(defaultPeerListCheck) {
 		size: 16px;

@@ -333,7 +333,7 @@ dialogsFilter: InputField(defaultInputField) {
 
 	border: 3px;
 	borderActive: 2px;
-	borderRadius: 18px;
+	borderRadius: 20px;
 	borderDenominator: 2;
 
 	style: defaultTextStyle;
@@ -498,7 +498,7 @@ dialogsScamRadius: 4px;
 
 dialogsMiniPreviewTop: 1px;
 dialogsMiniPreview: 16px;
-dialogsMiniPreviewRadius: 6px;
+dialogsMiniPreviewRadius: 8px;
 dialogsMiniPreviewSkip: 2px;
 dialogsMiniPreviewRight: 3px;
 dialogsMiniPlay: icon{{ "dialogs/dialogs_mini_play", videoPlayIconFg }};

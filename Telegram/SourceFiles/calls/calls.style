@@ -290,7 +290,7 @@ callMuteButtonActive: CallButton {
 //	outerRadius: 18px;
 	bgSize: 42px;
 	bgPosition: point(13px, 13px);
-	outerRadius: 13px;
+	outerRadius: 16px;
 	outerBg: callAnswerBgOuter;
 	//label: callMuteButtonLabel;
 	label: callButtonLabel;
@@ -318,7 +318,7 @@ callMuteButtonSmallActive: CallButton(callMuteButtonActive) {
 	button: callMuteButtonSmallActiveInner;
 	bgSize: 42px;
 	bgPosition: point(13px, 13px);
-	outerRadius: 13px;
+	outerRadius: 16px;
 	label: callButtonLabel;
 }
 callMuteButtonSmall: CallMuteButton(callMuteButton) {
@@ -817,8 +817,8 @@ groupCallJoinAsList: PeerList(groupCallInviteMembersList) {
 			check: RoundCheckbox(groupCallMembersListCheck) {
 				size: 0px;
 			}
-			imageRadius: 19px;
-			imageSmallRadius: 15px;
+			imageRadius: 20px;
+			imageSmallRadius: 16px;
 			selectFg: groupCallMemberInactiveStatus;
 		}
 		photoSize: 38px;
@@ -885,7 +885,7 @@ groupCallShareBoxList: PeerList(groupCallMembersList) {
 		}
 		checkbox: RoundImageCheckbox(groupCallMembersListCheckbox) {
 			imageRadius: 28px;
-			imageSmallRadius: 24px;
+			imageSmallRadius: 20px;
 		}
 	}
 }
