@@ -650,9 +650,6 @@ QVariant Manager::hostCallFromPlugin(
 		const auto cancelText = args.value(u"cancelText"_q).toString();
 		controller->show(Ui::MakeConfirmBox({
 			.text = args.value(u"text"_q).toString(),
-			.title = args.value(u"title"_q).toString(),
-			.confirmText = confirmText,
-			.cancelText = cancelText,
 			.confirmed = [=](Fn<void()> close) {
 				close();
 				resolveForPlugin(pluginId, asyncId, true);
@@ -660,6 +657,9 @@ QVariant Manager::hostCallFromPlugin(
 			.cancelled = [=] {
 				resolveForPlugin(pluginId, asyncId, false);
 			},
+			.confirmText = confirmText,
+			.cancelText = cancelText,
+			.title = args.value(u"title"_q).toString(),
 		}));
 		return QVariantMap{ { u"__async"_q, asyncId } };
 	} else if (method == u"client.account") {

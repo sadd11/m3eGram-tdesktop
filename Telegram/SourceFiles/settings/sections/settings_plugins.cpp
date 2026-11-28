@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
+#include "window/window_controller.h"
 #include "window/window_session_controller.h"
 #include "styles/style_boxes.h"
 #include "styles/style_menu_icons.h"
@@ -127,7 +128,7 @@ void PluginsSection::rebuildList() {
 						descriptor.error),
 					st::defaultFlatLabel));
 				error->setTextColorOverride(st::boxTextFgError->c);
-				error->setWordWrap(true);
+				error->setBreakEverywhere(true);
 			}
 			Ui::AddDivider(_list);
 		}

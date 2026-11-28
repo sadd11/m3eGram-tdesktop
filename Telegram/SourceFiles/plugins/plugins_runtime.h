@@ -59,7 +59,7 @@ public:
 	[[nodiscard]] QString lastError() const;
 
 private:
-	static int _interruptHandler(JSRuntime *rt, void *opaque);
+	static int _interruptHandler(JSContext *ctx, void *opaque);
 
 	void reset();
 

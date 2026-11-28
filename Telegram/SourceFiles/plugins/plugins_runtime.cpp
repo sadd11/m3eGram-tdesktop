@@ -18,7 +18,7 @@ namespace {
 
 // m3eGram: a plugin must not hang the UI thread - every synchronous
 // dispatch (hook, eval, callback) is capped in time.
-constexpr auto kMaxDispatchMs = crl::time(2000);
+constexpr auto kMaxDispatchMs = 2000;
 constexpr auto kMemoryLimitBytes = 32 * 1024 * 1024;
 constexpr auto kMaxStackSizeBytes = 512 * 1024;
 constexpr auto kMaxValueDepth = 8;
@@ -73,7 +73,7 @@ JSContext *Runtime::context() const {
 }
 
 // QuickJS: a non-zero result interrupts the running script.
-int Runtime::_interruptHandler(JSRuntime *, void *opaque) {
+int Runtime::_interruptHandler(JSContext *, void *opaque) {
 	const auto runtime = static_cast<Runtime *>(opaque);
 	if (!runtime || !runtime->_dispatching) {
 		// Not our dispatch (e.g. a promise job after the guard ended) -

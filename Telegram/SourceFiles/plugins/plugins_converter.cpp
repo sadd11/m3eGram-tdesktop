@@ -16,9 +16,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QRegularExpression>
+#include <QtCore/QStringList>
+#include <QtCore/QVector>
 #include <QtWidgets/QFileDialog>
+#include <gsl/gsl>
 #include <minizip/unzip.h>
+
+#include <optional>
+#include <utility>
+#include <vector>
 
 namespace Plugins {
 namespace {
