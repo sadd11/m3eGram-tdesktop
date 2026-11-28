@@ -521,7 +521,6 @@ void BuildPluginsSection(SectionBuilder &builder) {
 	builder.addSkip();
 
 	builder.addSectionButton({
-		.id = u"main/plugins"_q,
 		.title = tr::lng_m3e_plugins_title(),
 		.targetSection = PluginsId(),
 		.icon = { &st::menuIconManage },
