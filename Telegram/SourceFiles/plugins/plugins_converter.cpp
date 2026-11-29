@@ -705,6 +705,14 @@ private:
 	return std::nullopt;
 }
 
+[[nodiscard]] bool FileStartsWithPk(const QString &path) {
+	QFile file(path);
+	if (!file.open(QIODevice::ReadOnly)) {
+		return false;
+	}
+	return file.peek(4).startsWith("PK");
+}
+
 [[nodiscard]] QString InstalledBaseName(const QString &path) {
 	auto base = QFileInfo(path).completeBaseName();
 	base.replace(QRegularExpression(u"[^\\w\\-. ]"_q), u"_"_q);
@@ -766,7 +774,7 @@ void InstallPluginFromFile(
 	} else if (suffix == u"plugin"_q || suffix == u"py"_q) {
 		auto entry = QString();
 		auto data = std::optional<QByteArray>();
-		if (suffix == u"plugin"_q) {
+		if (suffix == u"plugin"_q && FileStartsWithPk(path)) {
 			data = ReadZipEntry(
 				path,
 				{ u"main.py"_q, u"plugin.py"_q },
