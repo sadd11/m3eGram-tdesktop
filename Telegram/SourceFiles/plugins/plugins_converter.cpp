@@ -192,7 +192,7 @@ QString ConvertExteraPlugin(
 	auto blankWasEmitted = true;
 	for (auto i = 0; i != lines.size(); ++i) {
 		auto line = lines[i];
-		line.replace(u'\t', u"    ");
+		line.replace(u'\t', u"    "_q);
 		StripComment(line);
 		const auto trimmed = line.trimmed();
 		const auto indent = [&] {
@@ -386,7 +386,7 @@ QString ConvertExteraPlugin(
 			R"re(^for\s+(.+?)\s+in\s+(.+?)\s*:\s*(.*))re");
 		static const auto whileRe = QRegularExpression(
 			R"re(^while\s+(.+?)\s*:\s*(.*))re");
-		static const auto tryRe = QRegularExpression(u"^try\\s*:\\s*(.*)");
+		static const auto tryRe = QRegularExpression(u"^try\\s*:\\s*(.*)"_q);
 		static const auto withRe = QRegularExpression(
 			R"re(^with\s+(.+?)\s*:\s*(.*))re");
 		const auto openBlock = [&](const QString &header) {
