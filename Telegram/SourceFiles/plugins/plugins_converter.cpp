@@ -763,18 +763,31 @@ void InstallPluginFromFile(
 				u"Не удалось сохранить плагин"_q);
 			return;
 		}
-	} else if (suffix == u"plugin"_q) {
+	} else if (suffix == u"plugin"_q || suffix == u"py"_q) {
 		auto entry = QString();
-		const auto data = ReadZipEntry(
-			path,
-			{ u"main.py"_q, u"plugin.py"_q },
-			u".py"_q,
-			&entry);
-		if (!data) {
-			ReportInstallResult(
-				controller,
-				u"В пакете не найден python-файл плагина"_q);
-			return;
+		auto data = std::optional<QByteArray>();
+		if (suffix == u"plugin"_q) {
+			data = ReadZipEntry(
+				path,
+				{ u"main.py"_q, u"plugin.py"_q },
+				u".py"_q,
+				&entry);
+			if (!data) {
+				ReportInstallResult(
+					controller,
+					u"В пакете не найден python-файл плагина"_q);
+				return;
+			}
+		} else {
+			QFile in(path);
+			if (!in.open(QIODevice::ReadOnly)) {
+				ReportInstallResult(
+					controller,
+					u"Не удалось открыть файл"_q);
+				return;
+			}
+			data = in.readAll();
+			entry = QFileInfo(path).fileName();
 		}
 		const auto converted = ConvertExteraPlugin(
 			QString::fromUtf8(*data),
@@ -816,10 +829,16 @@ void InstallPluginFromFile(
 void RunConverter(not_null<Window::SessionController*> controller) {
 	const auto path = QFileDialog::getOpenFileName(
 		controller->window().widget().get(),
-		u"Выберите плагин exteraGram (.py)"_q,
+		u"Выберите плагин exteraGram (.plugin или .py)"_q,
 		QString(),
-		u"Плагин exteraGram (*.py)"_q);
+		u"Плагин exteraGram (*.plugin *.py)"_q);
 	if (path.isEmpty()) {
+		return;
+	}
+	if (QFileInfo(path).suffix().compare(
+			u"py"_q,
+			Qt::CaseInsensitive) != 0) {
+		InstallPluginFromFile(controller, path);
 		return;
 	}
 	QFile file(path);

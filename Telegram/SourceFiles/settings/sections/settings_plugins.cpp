@@ -362,7 +362,7 @@ void PluginsSection::setupContent() {
 			controller->window().widget().get(),
 			tr::lng_m3e_plugins_install(tr::now),
 			QString(),
-			u"Плагины (*.jplugin *.plugin *.js)"_q);
+			u"Плагины (*.jplugin *.plugin *.js *.py)"_q);
 		if (path.isEmpty()) {
 			return;
 		}
