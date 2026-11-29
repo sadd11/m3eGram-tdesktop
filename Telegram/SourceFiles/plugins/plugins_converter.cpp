@@ -815,7 +815,7 @@ void InstallPluginFromFile(
 
 void RunConverter(not_null<Window::SessionController*> controller) {
 	const auto path = QFileDialog::getOpenFileName(
-		controller->window().widget(),
+		controller->window().widget().get(),
 		u"Выберите плагин exteraGram (.py)"_q,
 		QString(),
 		u"Плагин exteraGram (*.py)"_q);

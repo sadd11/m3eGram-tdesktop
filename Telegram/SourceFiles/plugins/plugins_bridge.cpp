@@ -257,7 +257,7 @@ void Bridge::resolveAsync(const QString &id, const QVariant &result) {
 	}
 	const auto ctx = _runtime->context();
 	auto arg = _runtime->variantToValue(result);
-	const auto res = JS_Call(ctx, it->first, JS_UNDEFINED, 1, &arg);
+	const auto res = JS_Call(ctx, it.value().first, JS_UNDEFINED, 1, &arg);
 	JS_FreeValue(ctx, arg);
 	if (JS_IsException(res)) {
 		_runtime->captureException();
@@ -274,7 +274,7 @@ void Bridge::rejectAsync(const QString &id, const QString &error) {
 	}
 	const auto ctx = _runtime->context();
 	auto arg = JS_NewStringLen(ctx, error.toUtf8().constData(), error.toUtf8().size());
-	const auto res = JS_Call(ctx, it->second, JS_UNDEFINED, 1, &arg);
+	const auto res = JS_Call(ctx, it.value().second, JS_UNDEFINED, 1, &arg);
 	JS_FreeValue(ctx, arg);
 	if (JS_IsException(res)) {
 		_runtime->captureException();

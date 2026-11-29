@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
 #include "ui/layers/generic_box.h"
+#include "ui/ui_utility.h"
 #include "ui/vertical_list.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/fields/input_field.h"
@@ -358,7 +359,7 @@ void PluginsSection::setupContent() {
 		{ &st::menuIconAdd }
 	)->setClickedCallback([=] {
 		const auto path = QFileDialog::getOpenFileName(
-			controller->window().widget(),
+			controller->window().widget().get(),
 			tr::lng_m3e_plugins_install(tr::now),
 			QString(),
 			u"Плагины (*.jplugin *.plugin *.js)"_q);
