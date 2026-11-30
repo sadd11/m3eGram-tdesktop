@@ -71,6 +71,10 @@ constexpr auto kLockArcAngle = 15.;
 constexpr auto kHideWaveformBgOffset = 50;
 constexpr auto kTrimPlaybackEpsilon = 0.0001;
 
+// m3eGram: alpha for the record bar background so the frosted
+// HistoryWidget::_composeBackdrop blur stays visible through it.
+constexpr auto kComposeAreaBgAlpha = 130;
+
 enum class FilterType {
 	Continue,
 	ShowBox,
@@ -2220,9 +2224,6 @@ void VoiceRecordBar::updateTTLGeometry(
 }
 
 void VoiceRecordBar::init() {
-	if (_st.radius > 0) {
-		_backgroundRect.emplace(_st.radius, _st.bg);
-	}
 
 	// Keep VoiceRecordBar behind SendButton.
 	rpl::single(
@@ -2271,10 +2272,16 @@ void VoiceRecordBar::init() {
 		if (_showAnimation.animating()) {
 			p.setOpacity(showAnimationRatio());
 		}
-		if (_backgroundRect) {
-			_backgroundRect->paint(p, rect());
+		// m3eGram: translucent over the frosted compose backdrop.
+		auto bg = _st.bg->c;
+		bg.setAlpha(kComposeAreaBgAlpha);
+		if (_st.radius > 0) {
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(bg);
+			p.drawRoundedRect(rect(), _st.radius, _st.radius);
 		} else {
-			p.fillRect(clip, _st.bg);
+			p.fillRect(clip, bg);
 		}
 
 		p.setOpacity(std::min(p.opacity(), 1. - showListenAnimationRatio()));

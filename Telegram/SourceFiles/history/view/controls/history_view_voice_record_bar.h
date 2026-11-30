@@ -14,7 +14,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/round_video_recorder.h"
 #include "ui/effects/animations.h"
 #include "ui/layers/box_content.h"
-#include "ui/round_rect.h"
 #include "ui/rp_widget.h"
 
 struct VoiceData;
@@ -236,7 +235,6 @@ private:
 
 	rpl::lifetime _recordingLifetime;
 
-	std::optional<Ui::RoundRect> _backgroundRect;
 	Ui::Animations::Simple _showLockAnimation;
 	Ui::Animations::Simple _lockToStopAnimation;
 	Ui::Animations::Simple _showListenAnimation;

@@ -164,6 +164,10 @@ constexpr auto kStarEffectRotationMax = 12;
 constexpr auto kStarEffectScaleMin = 0.3;
 constexpr auto kStarEffectScaleMax = 0.7;
 
+// m3eGram: alpha for the compose-area background fills so the frosted
+// HistoryWidget::_composeBackdrop blur stays visible through them.
+constexpr auto kComposeAreaBgAlpha = 130;
+
 constexpr auto kCommonModifiers = 0
 	| Qt::ShiftModifier
 	| Qt::MetaModifier
@@ -396,7 +400,10 @@ void FieldHeader::init() {
 	) | rpl::on_next([=] {
 		Painter p(this);
 		p.setInactive(_show->paused(Window::GifPauseReason::Any));
-		p.fillRect(rect(), st::historyComposeAreaBg);
+		// m3eGram: translucent over the frosted compose backdrop.
+		auto headerBg = st::historyComposeAreaBg->c;
+		headerBg.setAlpha(kComposeAreaBgAlpha);
+		p.fillRect(rect(), headerBg);
 
 		const auto position = st::historyReplyIconPosition;
 		if (_suggestOptions) {
@@ -5769,9 +5776,12 @@ void ComposeControls::updateAttachBotsMenu() {
 }
 
 void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
+	// m3eGram: translucent over the frosted compose backdrop.
+	auto bg = _st.bg->c;
+	bg.setAlpha(kComposeAreaBgAlpha);
 	if (_backgroundRect) {
 		auto hq = PainterHighQualityEnabler(p);
-		p.setBrush(_st.bg);
+		p.setBrush(bg);
 		p.setPen(Qt::NoPen);
 		const auto r = _st.radius;
 		if (_commentsShown && !_commentsShown->isHidden()) {
@@ -5787,7 +5797,7 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 		}
 		p.drawRoundedRect(full, _st.radius, _st.radius);
 	} else {
-		p.fillRect(clip, _st.bg);
+		p.fillRect(clip, bg);
 	}
 }
 

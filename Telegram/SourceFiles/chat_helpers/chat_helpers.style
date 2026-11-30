@@ -1309,7 +1309,9 @@ historyComposeField: InputField(defaultInputField) {
 	textMargins: margins(0px, 0px, 0px, 0px);
 	textAlign: align(left);
 	textFg: historyComposeAreaFg;
-	textBg: historyComposeAreaBg;
+	// m3eGram: transparent so the frosted compose backdrop shows through
+	// the field (the pill background is painted by ComposeControls).
+	textBg: transparent;
 	heightMin: 36px;
 	heightMax: 72px;
 	placeholderFg: placeholderFg;

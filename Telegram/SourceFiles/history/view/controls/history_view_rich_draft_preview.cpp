@@ -32,6 +32,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace HistoryView::Controls {
 namespace {
 
+// m3eGram: alpha for the compose-area background fills so the frosted
+// HistoryWidget::_composeBackdrop blur stays visible through them.
+constexpr auto kComposeAreaBgAlpha = 130;
+
 class PreviewMediaBlockHost final : public Iv::Markdown::MediaBlockHost {
 public:
 	PreviewMediaBlockHost(
@@ -173,7 +177,10 @@ void RichDraftPreview::paint(QRect clip) {
 	Painter p(this);
 	const auto paused = _paused && _paused();
 	p.setInactive(paused);
-	p.fillRect(rect(), st::historyComposeAreaBg);
+	// m3eGram: translucent over the frosted compose backdrop.
+	auto bg = st::historyComposeAreaBg->c;
+	bg.setAlpha(kComposeAreaBgAlpha);
+	p.fillRect(rect(), bg);
 
 	if (_style && (_paletteVersion != _style->paletteVersion())) {
 		_paletteVersion = _style->paletteVersion();

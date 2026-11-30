@@ -247,8 +247,10 @@ constexpr auto kCommonModifiers = 0
 	| Qt::ShiftModifier
 	| Qt::MetaModifier
 	| Qt::ControlModifier;
-// m3eGram: translucent tint over the frosted panel backdrops.
-constexpr auto kPanelBackdropTintAlpha = 185;
+// m3eGram: translucent tint over the frosted panel backdrops. The compose
+// block stacks two of these (backdrop tint + drawField fill), so the alpha
+// is lower than the single-layer panels (185) to keep the blur visible.
+constexpr auto kPanelBackdropTintAlpha = 130;
 const auto kPsaAboutPrefix = "cloud_lng_about_psa_";
 
 [[nodiscard]] rpl::producer<PeerData*> ActivePeerValue(
