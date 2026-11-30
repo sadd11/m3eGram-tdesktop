@@ -61,6 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "apiwrap.h"
 #include "chat_helpers/message_field.h"
 #include "core/application.h"
+#include "core/core_settings.h"
 #include "core/update_checker.h"
 #include "core/shortcuts.h"
 #include "window/window_columns.h"
@@ -4808,6 +4809,10 @@ void Widget::paintEvent(QPaintEvent *e) {
 		st::dialogsBg,
 		st::dialogsBgOver,
 		_childListShown.current());
+	// m3eGram: translucent over the live (blurred) window backdrop.
+	if (Core::LiveBackgroundEnabled()) {
+		p.setOpacity(0.72);
+	}
 	auto above = QRect(0, 0, width(), _scroll->y());
 	if (above.intersects(r)) {
 		p.fillRect(above.intersected(r), bg);

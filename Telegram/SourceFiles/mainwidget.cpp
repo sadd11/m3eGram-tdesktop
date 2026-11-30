@@ -82,6 +82,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/update_checker.h"
 #include "core/shortcuts.h"
 #include "core/application.h"
+#include "core/core_settings.h"
 #include "core/click_handler_types.h"
 #include "core/changelogs.h"
 #include "core/mime_type.h"
@@ -2566,6 +2567,12 @@ void MainWidget::showFinished() {
 void MainWidget::paintEvent(QPaintEvent *e) {
 	if (_background) {
 		checkChatBackground();
+	}
+	if (!Core::LiveBackgroundEnabled()) {
+		// m3eGram: with the live blur the window is translucent, so keep an
+		// opaque base fill while the effect is off.
+		auto p = QPainter(this);
+		p.fillRect(rect(), st::windowBg);
 	}
 	if (_showAnimation) {
 		auto p = QPainter(this);

@@ -16,6 +16,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/flags.h"
 #include "emoji.h"
 
+#include <rpl/event_stream.h>
+
 enum class RectPart;
 struct LanguageId;
 
@@ -1216,6 +1218,7 @@ private:
 // windows). Stored separately from the main settings blob (QSettings).
 [[nodiscard]] bool LiveBackgroundEnabled();
 void SetLiveBackgroundEnabled(bool enabled);
+[[nodiscard]] rpl::event_stream<> &liveBackgroundChanges();
 
 } // namespace Core
 

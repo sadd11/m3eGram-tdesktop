@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "platform/platform_specific.h"
 #include "settings/settings_builder.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/sections/settings_advanced.h"
@@ -90,6 +91,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QWindow>
+#include <QtWidgets/QApplication>
 
 #include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
@@ -487,6 +489,14 @@ void SetupLiveBackground(not_null<Ui::VerticalLayout*> container) {
 	button->toggledValue(
 	) | rpl::on_next([=](bool enabled) {
 		Core::SetLiveBackgroundEnabled(enabled);
+		// m3eGram: reapply the blur attribute to already-open windows and
+		// repaint so the translucent wallpaper picks the change up at once.
+		for (const auto widget : QApplication::topLevelWidgets()) {
+			if (widget->isWindow()) {
+				Platform::SetWindowLiveBlur(widget, enabled);
+				widget->update();
+			}
+		}
 	}, button->lifetime());
 }
 

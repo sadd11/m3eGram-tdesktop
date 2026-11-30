@@ -23,6 +23,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QSettings>
 
+#include <atomic>
+
 namespace Core {
 namespace {
 
@@ -2141,14 +2143,35 @@ void Settings::setQuickDialogAction(Dialogs::Ui::QuickDialogAction action) {
 	_quickDialogAction = action;
 }
 
+namespace {
+
+std::atomic_bool LiveBackgroundCached{false};
+
+} // namespace
+
 bool LiveBackgroundEnabled() {
-	auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
-	return settings.value(u"liveBackground"_q, false).toBool();
+	// m3eGram: cached - QSettings::value() hits the registry on Windows and
+	// this is called from paint paths.
+	static const auto initialized = [] {
+		auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
+		LiveBackgroundCached.store(
+			settings.value(u"liveBackground"_q, false).toBool());
+		return true;
+	}();
+	(void)initialized;
+	return LiveBackgroundCached.load();
 }
 
 void SetLiveBackgroundEnabled(bool enabled) {
+	LiveBackgroundCached.store(enabled);
 	auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
 	settings.setValue(u"liveBackground"_q, enabled);
+	liveBackgroundChanges().fire({});
+}
+
+rpl::event_stream<> &liveBackgroundChanges() {
+	static auto stream = rpl::event_stream<>();
+	return stream;
 }
 
 } // namespace Core

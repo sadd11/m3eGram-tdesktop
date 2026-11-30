@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "boxes/premium_preview_box.h"
 #include "core/application.h"
+#include "core/core_settings.h"
 #include "data/data_peer.h"
 #include "data/data_user.h"
 #include "data/data_document.h"
@@ -39,6 +40,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_polls.h"
 
+#include <gsl/gsl>
 #include <rpl/range.h>
 
 namespace Window {
@@ -394,6 +396,14 @@ void SectionWidget::PaintBackground(
 		QSize fill,
 		QRect clip,
 		bool paused) {
+	// m3eGram: with the live (blurred) window backdrop enabled the wallpaper
+	// is painted translucent so the blur shows through it.
+	const auto liveOpacity = Core::LiveBackgroundEnabled()
+		? 0.72
+		: 1.;
+	p.save();
+	p.setOpacity(liveOpacity);
+	auto restore = gsl::finally([&] { p.restore(); });
 	const auto &background = theme->background();
 	if (background.colorForFill) {
 		p.fillRect(clip, *background.colorForFill);
@@ -418,7 +428,7 @@ void SectionWidget::PaintBackground(
 			p.translate(center);
 			p.rotate(cache.giftRotation);
 			p.translate(-center);
-			p.setOpacity(0.5);
+			p.setOpacity(0.5 * liveOpacity);
 			cache.gift->paint(p, {
 				.textColor = st::windowFg->c,
 				.size = QSize(size, size),
@@ -470,11 +480,11 @@ void SectionWidget::PaintBackground(
 		const auto fade = (state.shown < 1. && !gradient.isNull());
 		if (fade) {
 			paintCache(state.was);
-			p.setOpacity(state.shown);
+			p.setOpacity(state.shown * liveOpacity);
 		}
 		paintCache(state.now);
 		if (fade) {
-			p.setOpacity(1.);
+			p.setOpacity(liveOpacity);
 		}
 		return;
 	}

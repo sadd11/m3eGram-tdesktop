@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h" // Account::sessionValue.
 #include "main/main_domain.h"
 #include "core/application.h"
+#include "core/core_settings.h"
 #include "core/sandbox.h"
 #include "core/shortcuts.h"
 #include "core/update_channel.h"
@@ -420,6 +421,8 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 	}));
 }))
 , _body(body()) {
+	applyLiveBackground(Core::LiveBackgroundEnabled());
+
 	style::PaletteChanged(
 	) | rpl::on_next([=] {
 		updatePalette();
@@ -455,6 +458,18 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 		});
 	}, lifetime());
 
+	// m3eGram: live (blurred) backdrop behind the window, reapplied
+	// whenever the native handle is (re)created.
+	winIdValue(
+	) | rpl::on_next([=](WId) {
+		Platform::SetWindowLiveBlur(this, Core::LiveBackgroundEnabled());
+	}, lifetime());
+
+	Core::liveBackgroundChanges().changes(
+	) | rpl::on_next([=] {
+		applyLiveBackground(Core::LiveBackgroundEnabled());
+	}, lifetime());
+
 	body()->sizeValue(
 	) | rpl::on_next([=](QSize size) {
 		updateControlsGeometry();
@@ -478,6 +493,16 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 	}
 
 	Shortcuts::Listen(this);
+}
+
+void MainWindow::applyLiveBackground(bool enabled) {
+	// m3eGram: translucent-capable so the blurred backdrop can show through
+	// semi-transparent wallpaper pixels; MainWidget keeps an opaque base
+	// fill while the effect is disabled.
+	setAttribute(Qt::WA_NoSystemBackground, !enabled);
+	setAttribute(Qt::WA_TranslucentBackground, enabled);
+	Platform::SetWindowLiveBlur(this, enabled);
+	update();
 }
 
 Main::Account &MainWindow::account() const {
