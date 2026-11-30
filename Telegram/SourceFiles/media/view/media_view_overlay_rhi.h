@@ -197,6 +197,12 @@ private:
 	int _nextPoolIndex = 0;
 	[[nodiscard]] QRhiTexture *acquirePoolTexture(QSize size);
 
+	// m3eGram: frosted backdrop (blurred main-window capture).
+	QRhiTexture *_frostedTexture = nullptr;
+	QSize _frostedTextureSize;
+	int _frostedVersion = 0;
+	void updateFrostedTexture(const QImage &image);
+
 	static constexpr auto kControlsCount = 8;
 	QRhiTexture *_controlsAtlasTexture = nullptr;
 	QSize _controlsAtlasSize;

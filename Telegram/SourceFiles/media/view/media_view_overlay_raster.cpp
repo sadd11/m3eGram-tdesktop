@@ -81,11 +81,19 @@ void OverlayWidget::RendererSW::paintBackground() {
 
 	const auto m = _p->compositionMode();
 	_p->setCompositionMode(QPainter::CompositionMode_Source);
-	const auto bg = _owner->_fullScreenVideo
-		? st::mediaviewVideoBg->c
-		: _owner->backgroundColor();
-	for (const auto &rect : region) {
-		_p->fillRect(rect, bg);
+	const auto &frosted = _owner->frostedBackground();
+	if (!_owner->_fullScreenVideo && !frosted.isNull()) {
+		// m3eGram: frosted backdrop - blurred capture of the main window.
+		_p->drawImage(
+			QRect(0, 0, _owner->width(), _owner->height()),
+			frosted);
+	} else {
+		const auto bg = _owner->_fullScreenVideo
+			? st::mediaviewVideoBg->c
+			: _owner->backgroundColor();
+		for (const auto &rect : region) {
+			_p->fillRect(rect, bg);
+		}
 	}
 	if (const auto notch = _owner->topNotchSkip()) {
 		const auto top = QRect(0, 0, _owner->width(), notch);

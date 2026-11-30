@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/layers/layer_manager.h"
 #include "ui/text/text_utilities.h"
 #include "ui/chat/chat_style.h"
+#include "ui/image/image_prepare.h"
 #include "ui/platform/ui_platform_utility.h"
 #include "ui/platform/ui_platform_window_title.h"
 #include "ui/toast/toast.h"
@@ -5051,6 +5052,7 @@ void OverlayWidget::showAndActivate() {
 	}
 	_helper->afterShow(_fullscreen);
 	Platform::SetWindowLiveBlur(_window, Core::LiveBackgroundEnabled());
+	prepareFrostedBackground();
 	_widget->update();
 	activate();
 }
@@ -6500,6 +6502,70 @@ QColor OverlayWidget::backgroundColor() const {
 		result.setAlpha(150);
 	}
 	return result;
+}
+
+void OverlayWidget::prepareFrostedBackground() {
+	// m3eGram: capture the main window and blur it into the frosted
+	// backdrop drawn behind the media by the SW/RHI renderers.
+	_frostedBackground = QImage();
+	const auto controller = findWindow(false);
+	if (!controller) {
+		return;
+	}
+	const auto dpr = _widget
+		? _widget->devicePixelRatioF()
+		: qreal(style::DevicePixelRatio());
+	const auto target = QSize(
+		qRound(width() * dpr),
+		qRound(height() * dpr));
+	if (target.isEmpty()) {
+		return;
+	}
+	auto grab = Ui::GrabWidget(controller->widget()).toImage();
+	if (grab.isNull() || grab.size().isEmpty()) {
+		return;
+	}
+	// Cover-fit the capture into the viewer size, then blur a downscaled
+	// copy like LayerBackdrop does for the chat panels.
+	const auto scaled = grab.scaled(
+		target,
+		Qt::KeepAspectRatioByExpanding,
+		Qt::SmoothTransformation);
+	const auto crop = QRect(
+		(scaled.width() - target.width()) / 2,
+		(scaled.height() - target.height()) / 2,
+		target.width(),
+		target.height());
+	auto image = scaled.copy(crop);
+	if (image.isNull()) {
+		return;
+	}
+	image.setDevicePixelRatio(dpr);
+	// Same pipeline as LayerBackdrop::ProcessBackground: dim first, then
+	// blur a downscaled copy and dither it back up.
+	const auto size = image.size();
+	{
+		auto p = QPainter(&image);
+		auto tint = st::mediaviewBg->c;
+		tint.setAlpha(150);
+		p.fillRect(
+			QRect(QPoint(), image.size() / image.devicePixelRatio()),
+			tint);
+		p.end();
+	}
+	image = Images::DitherImage(
+		Images::BlurLargeImage(
+			std::move(image).scaled(
+				size / style::ConvertScale(4),
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation),
+			24).scaled(
+				size,
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation));
+	image.setDevicePixelRatio(dpr);
+	_frostedBackground = std::move(image);
+	++_frostedBackgroundVersion;
 }
 
 void OverlayWidget::paint(not_null<Renderer*> renderer) {

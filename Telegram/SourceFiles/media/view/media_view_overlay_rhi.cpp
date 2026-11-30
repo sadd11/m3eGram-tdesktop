@@ -692,6 +692,11 @@ void OverlayWidget::RendererRhi::releaseResources() {
 	_controlsFadeTexture = nullptr;
 	_controlsFadeSize = QSize();
 
+	delete _frostedTexture;
+	_frostedTexture = nullptr;
+	_frostedTextureSize = QSize();
+	_frostedVersion = 0;
+
 	for (auto *srb : _perDrawSrbs) {
 		delete srb;
 	}
@@ -1084,16 +1089,63 @@ void OverlayWidget::RendererRhi::drawContentQuad(
 	});
 }
 
+void OverlayWidget::RendererRhi::updateFrostedTexture(const QImage &image) {
+	const auto size = image.size();
+	const auto version = _owner->frostedBackgroundVersion();
+	if (_frostedTexture && _frostedTextureSize == size
+		&& _frostedVersion == version) {
+		return;
+	}
+	delete _frostedTexture;
+	_frostedTexture = nullptr;
+	_frostedTextureSize = QSize();
+	_frostedVersion = 0;
+	if (size.isEmpty()) {
+		return;
+	}
+	_frostedTexture = _rhi->newTexture(QRhiTexture::BGRA8, size);
+	if (!_frostedTexture->create()) {
+		delete _frostedTexture;
+		_frostedTexture = nullptr;
+		_initialized = false;
+		return;
+	}
+	_frostedTextureSize = size;
+	_frostedVersion = version;
+	_rub->uploadTexture(
+		_frostedTexture,
+		QRhiTextureUploadDescription(
+			QRhiTextureUploadEntry(0, 0,
+				QRhiTextureSubresourceUploadDescription(image))));
+}
+
 void OverlayWidget::RendererRhi::paintBackground() {
 	if (!_initialized) {
 		return;
 	}
-	const auto c = _owner->_fullScreenVideo
-		? st::mediaviewVideoBg->c
-		: _owner->backgroundColor();
 	const auto vw = float(_viewport.width() * _factor);
 	const auto vh = float(_viewport.height() * _factor);
 
+	const auto &frosted = _owner->frostedBackground();
+	if (!_owner->_fullScreenVideo && !frosted.isNull()) {
+		// m3eGram: frosted backdrop - blurred capture of the main window.
+		// The image is already cover-fit to the viewer size.
+		updateFrostedTexture(frosted);
+		if (_frostedTexture) {
+			const float coords[] = {
+				0.f, vh, 0.f, 0.f,
+				vw,  vh, 1.f, 0.f,
+				0.f, 0.f, 0.f, 1.f,
+				vw,  0.f, 1.f, 1.f,
+			};
+			drawTexturedQuad(_imagePipeline, _frostedTexture, coords);
+			return;
+		}
+	}
+
+	const auto c = _owner->_fullScreenVideo
+		? st::mediaviewVideoBg->c
+		: _owner->backgroundColor();
 	auto bgImage = QImage(1, 1, QImage::Format_ARGB32_Premultiplied);
 	bgImage.fill(c);
 
