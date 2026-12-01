@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "plugins/plugins_converter.h"
 
 #include "core/application.h"
+#include "plugins/plugins_archive.h"
 #include "plugins/plugins_manager.h"
 #include "ui/boxes/confirm_box.h"
 #include "base/flat_set.h"
@@ -21,8 +22,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QStringList>
 #include <QtCore/QVector>
 #include <QtWidgets/QFileDialog>
-#include <gsl/gsl>
-#include <minizip/unzip.h>
 
 #include <optional>
 #include <utility>
@@ -30,8 +29,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Plugins {
 namespace {
-
-constexpr auto kReadChunk = 64 * 1024;
 
 void Warn(
 		QStringList *warnings,
@@ -548,171 +545,6 @@ QString ConvertExteraPlugin(
 
 namespace {
 
-// Read-only minizip IO on a QFile (unicode path support), mirroring the
-// ZipToFile writer from storage_folder_archive.cpp.
-class ZipFromFile {
-public:
-	explicit ZipFromFile(const QString &path) : _file(path) {
-	}
-
-	[[nodiscard]] zlib_filefunc64_def funcs() {
-		auto result = zlib_filefunc64_def();
-		result.opaque = this;
-		result.zopen64_file = &ZipFromFile::Open;
-		result.zread_file = &ZipFromFile::Read;
-		result.zwrite_file = &ZipFromFile::Write;
-		result.ztell64_file = &ZipFromFile::Tell;
-		result.zseek64_file = &ZipFromFile::Seek;
-		result.zclose_file = &ZipFromFile::Close;
-		result.zerror_file = &ZipFromFile::Error;
-		return result;
-	}
-
-private:
-	voidpf open() {
-		return _file.open(QIODevice::ReadOnly) ? this : nullptr;
-	}
-
-	uLong read(void *buf, uLong size) {
-		const auto result = _file.read(static_cast<char*>(buf), size);
-		return (result > 0) ? uLong(result) : 0;
-	}
-
-	uLong write(const void *, uLong) {
-		return 0;
-	}
-
-	[[nodiscard]] ZPOS64_T tell() {
-		return ZPOS64_T(_file.pos());
-	}
-
-	long seek(ZPOS64_T offset, int origin) {
-		const auto position = (origin == ZLIB_FILEFUNC_SEEK_SET)
-			? int64(offset)
-			: (origin == ZLIB_FILEFUNC_SEEK_CUR)
-			? (_file.pos() + int64(offset))
-			: (_file.size() + int64(offset));
-		return _file.seek(position) ? 0 : -1;
-	}
-
-	int close() {
-		_file.close();
-		return 0;
-	}
-
-	[[nodiscard]] int error() {
-		return (_file.error() == QFileDevice::NoError) ? 0 : -1;
-	}
-
-	static voidpf Open(voidpf opaque, const void *, int) {
-		return static_cast<ZipFromFile*>(opaque)->open();
-	}
-
-	static uLong Read(voidpf opaque, voidpf, void *buf, uLong size) {
-		return static_cast<ZipFromFile*>(opaque)->read(buf, size);
-	}
-
-	static uLong Write(
-			voidpf opaque,
-			voidpf,
-			const void *buf,
-			uLong size) {
-		return static_cast<ZipFromFile*>(opaque)->write(buf, size);
-	}
-
-	static ZPOS64_T Tell(voidpf opaque, voidpf) {
-		return static_cast<ZipFromFile*>(opaque)->tell();
-	}
-
-	static long Seek(
-			voidpf opaque,
-			voidpf,
-			ZPOS64_T offset,
-			int origin) {
-		return static_cast<ZipFromFile*>(opaque)->seek(offset, origin);
-	}
-
-	static int Close(voidpf opaque, voidpf) {
-		return static_cast<ZipFromFile*>(opaque)->close();
-	}
-
-	static int Error(voidpf opaque, voidpf) {
-		return static_cast<ZipFromFile*>(opaque)->error();
-	}
-
-	QFile _file;
-
-};
-
-[[nodiscard]] std::optional<QByteArray> ReadZipEntry(
-		const QString &path,
-		const QStringList &preferredNames,
-		const QString &extension,
-		QString *entryName) {
-	auto io = ZipFromFile(path);
-	auto funcs = io.funcs();
-	const auto zip = unzOpen2_64("", &funcs);
-	if (!zip) {
-		return std::nullopt;
-	}
-	auto guard = gsl::finally([&] { unzClose(zip); });
-	auto names = QStringList();
-	for (auto pass = 0; pass != 2; ++pass) {
-		auto status = unzGoToFirstFile(zip);
-		while (status == UNZ_OK) {
-			auto info = unz_file_info64();
-			char name[2048] = { 0 };
-			if (unzGetCurrentFileInfo64(
-					zip,
-					&info,
-					name,
-					sizeof(name) - 1,
-					nullptr,
-					0,
-					nullptr,
-					0) != UNZ_OK) {
-				break;
-			}
-			const auto entry = QString::fromUtf8(name);
-			const auto matched = (pass == 0)
-				? preferredNames.contains(entry)
-				: entry.endsWith(extension, Qt::CaseInsensitive);
-			if (matched
-				&& unzOpenCurrentFile(zip) == UNZ_OK) {
-				auto data = QByteArray();
-				auto buffer = QByteArray(kReadChunk, 0);
-				while (true) {
-					const auto read = unzReadCurrentFile(
-						zip,
-						buffer.data(),
-						kReadChunk);
-					if (read < 0) {
-						break;
-					} else if (!read) {
-						break;
-					}
-					data.append(buffer.data(), int(read));
-				}
-				unzCloseCurrentFile(zip);
-				if (entryName) {
-					*entryName = entry;
-				}
-				return data;
-			}
-			status = unzGoToNextFile(zip);
-		}
-	}
-	return std::nullopt;
-}
-
-[[nodiscard]] bool FileStartsWithPk(const QString &path) {
-	QFile file(path);
-	if (!file.open(QIODevice::ReadOnly)) {
-		return false;
-	}
-	return file.peek(4).startsWith("PK");
-}
-
 [[nodiscard]] QString InstalledBaseName(const QString &path) {
 	auto base = QFileInfo(path).completeBaseName();
 	base.replace(QRegularExpression(u"[^\\w\\-. ]"_q), u"_"_q);
@@ -751,7 +583,7 @@ void InstallPluginFromFile(
 		}
 	} else if (suffix == u"jplugin"_q) {
 		auto entry = QString();
-		const auto data = ReadZipEntry(
+		const auto data = Archive::ReadEntry(
 			path,
 			{ u"plugin.js"_q, u"main.js"_q },
 			u".js"_q,
@@ -772,50 +604,24 @@ void InstallPluginFromFile(
 			return;
 		}
 	} else if (suffix == u"plugin"_q || suffix == u"py"_q) {
-		auto entry = QString();
-		auto data = std::optional<QByteArray>();
-		if (suffix == u"plugin"_q && FileStartsWithPk(path)) {
-			data = ReadZipEntry(
-				path,
-				{ u"main.py"_q, u"plugin.py"_q },
-				u".py"_q,
-				&entry);
-			if (!data) {
-				ReportInstallResult(
-					controller,
-					u"В пакете не найден python-файл плагина"_q);
-				return;
-			}
-		} else {
-			QFile in(path);
-			if (!in.open(QIODevice::ReadOnly)) {
-				ReportInstallResult(
-					controller,
-					u"Не удалось открыть файл"_q);
-				return;
-			}
-			data = in.readAll();
-			entry = QFileInfo(path).fileName();
-		}
-		const auto converted = ConvertExteraPlugin(
-			QString::fromUtf8(*data),
-			entry.isEmpty() ? u"main.py"_q : entry,
-			&warnings);
-		target = base + u".js"_q;
-		QFile out(QDir(folder).filePath(target));
-		if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)
-			|| out.write(converted.toUtf8()) != converted.toUtf8().size()) {
+		// m3eGram: native Python plugins - copy the file as-is and let the
+		// Python runtime load it (zip .plugin packages are unpacked by
+		// Manager::scanPythonPlugin). The .py -> .js converter stays
+		// available through the separate "Конвертировать" button.
+		target = base + u'.' + suffix;
+		if (!QFile::copy(path, QDir(folder).filePath(target))) {
 			ReportInstallResult(
 				controller,
-				u"Не удалось сохранить плагин"_q);
+				u"Не удалось скопировать файл"_q);
 			return;
 		}
-		if (!warnings.isEmpty()) {
-			QFile log(QDir(folder).filePath(
-				base + u".converted.log"_q));
-			if (log.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-				log.write(warnings.join(u'\n').toUtf8());
-			}
+	} else if (suffix == u"elyx"_q || suffix == u"eaf"_q) {
+		target = base + u'.' + suffix;
+		if (!QFile::copy(path, QDir(folder).filePath(target))) {
+			ReportInstallResult(
+				controller,
+				u"Не удалось скопировать файл"_q);
+			return;
 		}
 	} else {
 		ReportInstallResult(

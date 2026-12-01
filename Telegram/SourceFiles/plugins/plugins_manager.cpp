@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "plugins/plugins_manager.h"
 
 #include "apiwrap.h"
+#include "plugins/plugins_archive.h"
 #include "api/api_common.h"
 #include "core/application.h"
 #include "data/data_changes.h"
@@ -26,8 +27,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QJsonValue>
+#include <QtCore/QRegularExpression>
+#include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -85,6 +91,20 @@ void Manager::init() {
 	_inited = true;
 	_nam = std::make_unique<QNetworkAccessManager>();
 	ensureFolder();
+
+	// m3eGram: Python plugin runtime (shared interpreter + bundled SDK).
+	const auto sdkFolder = _folder + u"/sdk"_q;
+	PythonRuntime::EnsureSdkExtracted(sdkFolder);
+	PythonRuntime::SetHostCall(
+		[this](const QString &token, const QString &method,
+				const QString &argsJson) {
+			return hostCallJson(token, method, argsJson);
+		});
+	QString pythonError;
+	if (!PythonRuntime::EnsureRuntime(sdkFolder, &pythonError)) {
+		qWarning() << "[plugins] python:" << pythonError;
+	}
+
 	writeExample();
 	loadState();
 	scan();
@@ -166,6 +186,72 @@ Plugin.register({
 	version: "1.0.0",
 }, new HelloWorldPlugin());
 )JS");
+
+	// m3eGram: bundled Python example (exteraGram-style), only when the
+	// interpreter is available so it does not show a load error otherwise.
+	if (PythonRuntime::Available()
+		&& !QFile::exists(dir.filePath(u"example.py"_q))
+		&& dir.entryList(QStringList(u"*.py"_q), QDir::Files).isEmpty()) {
+		QFile file(dir.filePath(u"example.py"_q));
+		if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+			file.write(R"PY(
+# m3eGram example Python plugin (exteraGram-style).
+# Rewrites ".hello <name>" into a friendly message.
+
+from base_plugin import AppEvent, BasePlugin, HookResult, HookStrategy
+
+__id__ = "hello_world_py"
+__name__ = "Hello World (Python)"
+__description__ = "Rewrites .hello commands into a friendly message"
+__author__ = "m3eGram"
+__version__ = "1.0.0"
+
+DEFAULT_TEMPLATE = "Hello, {name}!"
+
+
+class HelloWorldPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+        self.logger.info("Hello World (Python) plugin loaded")
+
+    def on_app_event(self, event):
+        if event == AppEvent.START:
+            self.logger.info("app started")
+
+    def create_settings(self):
+        from ui.settings import Header, Input
+        return [
+            Header(text="Hello World"),
+            Input(
+                key="template",
+                text="Message template",
+                default=DEFAULT_TEMPLATE,
+                subtext="Use {name} for the name",
+            ),
+        ]
+
+    def on_send_message_hook(self, account, params):
+        text = (params.get("text") or "").strip()
+        if not text.startswith(".hello"):
+            return HookResult()
+        name = " ".join(text.split(" ")[1:]).strip()
+        template = self.get_setting("template", DEFAULT_TEMPLATE)
+        if not name:
+            return HookResult(
+                strategy=HookStrategy.MODIFY,
+                params={"text": "Usage: .hello <name>"},
+            )
+        try:
+            result = template.replace("{name}", name)
+        except Exception:
+            result = "Template must contain a {name} placeholder."
+        return HookResult(
+            strategy=HookStrategy.MODIFY,
+            params={"text": result},
+        )
+)PY");
+		}
+	}
 }
 
 void Manager::loadState() {
@@ -205,7 +291,8 @@ void Manager::scan() {
 	_descriptors.clear();
 	const QDir dir(_folder);
 	const auto files = dir.entryList(
-		QStringList(u"*.js"_q),
+		QStringList{
+			u"*.js"_q, u"*.py"_q, u"*.plugin"_q, u"*.elyx"_q, u"*.eaf"_q },
 		QDir::Files,
 		QDir::Name);
 	for (const auto &fileName : files) {
@@ -213,10 +300,18 @@ void Manager::scan() {
 		descriptor.fileName = fileName;
 		if (const auto it = _state.find(fileName); it != _state.end()) {
 			descriptor.state = it->second;
-		} else if (fileName == kExampleFileName) {
+		} else if (fileName == kExampleFileName
+				|| fileName == u"example.py"_q) {
 			// The bundled example starts enabled on the very first run so
 			// the feature is visible; it can be disabled any time.
 			descriptor.state.enabled = true;
+		}
+
+		const auto suffix = QFileInfo(fileName).suffix().toLower();
+		if (suffix != u"js"_q) {
+			scanPythonPlugin(descriptor, dir.filePath(fileName));
+			_descriptors.push_back(std::move(descriptor));
+			continue;
 		}
 
 		auto runtime = std::make_unique<Runtime>();
@@ -260,8 +355,154 @@ void Manager::scan() {
 	}
 }
 
+void Manager::scanPythonPlugin(
+		PluginDescriptor &descriptor,
+		const QString &path) {
+	descriptor.python = true;
+	const auto base = QFileInfo(path).completeBaseName();
+	const auto suffix = QFileInfo(path).suffix().toLower();
+	auto code = QByteArray();
+	QStringList paths{ _folder };
+
+	if (suffix == u"elyx"_q || suffix == u"eaf"_q) {
+		const auto destDir = _folder + u"/elyx/"_q + base;
+		QString error;
+		if (!Archive::ExtractAll(path, destDir, &error)) {
+			descriptor.loadFailed = true;
+			descriptor.error = error.isEmpty()
+				? u"Cannot extract plugin archive"_q
+				: error;
+			return;
+		}
+		paths = QStringList{ destDir, destDir + u"/src"_q };
+		const auto vendorDir = destDir + u"/_vendor"_q;
+		for (const auto &dirName : { QString(), u"wheels"_q }) {
+			const auto wheelsDir = dirName.isEmpty()
+				? destDir
+				: destDir + u'/' + dirName;
+			const QDir wheels(wheelsDir);
+			for (const auto &wheel : wheels.entryList(
+					QStringList(u"*.whl"_q), QDir::Files)) {
+				Archive::ExtractAll(
+					wheels.filePath(wheel),
+					vendorDir,
+					nullptr);
+			}
+		}
+		paths.append(vendorDir);
+		auto entry = QString(u"main.py"_q);
+		QFile refmap(destDir + u"/refmap.yml"_q);
+		if (refmap.open(QIODevice::ReadOnly)) {
+			const auto text = QString::fromUtf8(refmap.readAll());
+			const auto match = QRegularExpression(
+				u"(?m)^\\s*main\\s*:\\s*([^\\s#]+)"_q).match(text);
+			if (match.hasMatch()) {
+				entry = match.captured(1);
+			}
+		}
+		QFile main(destDir + u'/' + entry);
+		if (!main.open(QIODevice::ReadOnly)) {
+			descriptor.loadFailed = true;
+			descriptor.error = u"Entry point not found: "_q + entry;
+			return;
+		}
+		code = main.readAll();
+	} else if (Archive::IsZipFile(path)) {
+		const auto destDir = _folder + u"/pkg/"_q + base;
+		Archive::ExtractAll(path, destDir, nullptr);
+		paths = QStringList{ destDir, _folder };
+		auto entry = QString();
+		const auto data = Archive::ReadEntry(
+			path,
+			{ u"main.py"_q, u"plugin.py"_q },
+			u".py"_q,
+			&entry);
+		if (!data) {
+			descriptor.loadFailed = true;
+			descriptor.error = u"No python file inside the package"_q;
+			return;
+		}
+		code = *data;
+	} else {
+		QFile in(path);
+		if (!in.open(QIODevice::ReadOnly)) {
+			descriptor.loadFailed = true;
+			descriptor.error = u"Cannot read file"_q;
+			return;
+		}
+		code = in.readAll();
+	}
+
+	descriptor.pythonCode = code;
+	descriptor.pythonPaths = paths;
+	descriptor.pythonModule = u"m3e_plugin_"_q + base;
+
+	const auto metaJson = PythonRuntime::ScanMeta(
+		QString::fromUtf8(code));
+	const auto doc = QJsonDocument::fromJson(metaJson.toUtf8());
+	const auto object = doc.object();
+	if (const auto error = object.value(u"__error__"_q).toString();
+		!error.isEmpty()) {
+		descriptor.loadFailed = true;
+		descriptor.error = error;
+		return;
+	}
+	descriptor.meta.id = object.value(u"__id__"_q).toString();
+	descriptor.meta.name = object.value(u"__name__"_q).toString();
+	descriptor.meta.description =
+		object.value(u"__description__"_q).toString();
+	descriptor.meta.author = object.value(u"__author__"_q).toString();
+	descriptor.meta.version = object.value(u"__version__"_q).toString();
+	descriptor.meta.icon = object.value(u"__icon__"_q).toString();
+	if (descriptor.meta.id.isEmpty()) {
+		descriptor.meta.id = base;
+	}
+	if (descriptor.meta.name.isEmpty()) {
+		descriptor.meta.name = descriptor.meta.id;
+	}
+	descriptor.hasInstance = !object
+		.value(u"__plugin_class__"_q)
+		.toString()
+		.isEmpty();
+}
+
 void Manager::loadOne(PluginDescriptor &descriptor) {
 	unloadOne(descriptor.fileName);
+	if (descriptor.python) {
+		if (!descriptor.hasInstance) {
+			return;
+		}
+		if (!PythonRuntime::Available()) {
+			descriptor.loadFailed = true;
+			descriptor.error =
+				u"Python plugin support is not available in this build"_q;
+			recordError(descriptor.fileName, descriptor.error);
+			return;
+		}
+		auto python = std::make_unique<PythonRuntime>(descriptor.fileName);
+		QString error;
+		if (!python->load(
+				descriptor.pythonModule,
+				descriptor.pythonCode,
+				descriptor.pythonPaths,
+				&error)) {
+			descriptor.loadFailed = true;
+			descriptor.error = error;
+			recordError(descriptor.fileName, error);
+			return;
+		}
+		python->callInstance(u"onLoad"_q);
+		python->callInstance(u"onAppEvent"_q, u"start"_q);
+		Loaded loaded;
+		loaded.fileName = descriptor.fileName;
+		loaded.id = descriptor.meta.id;
+		loaded.pythonHooks = python->hooks();
+		loaded.python = std::move(python);
+		_loaded.push_back(std::move(loaded));
+		descriptor.loadFailed = false;
+		descriptor.error = QString();
+		return;
+	}
 	if (!descriptor.hasInstance) {
 		// Nothing to load (registration only, e.g. metadata-only files).
 		return;
@@ -317,6 +558,9 @@ void Manager::unloadOne(const QString &fileName) {
 	auto it = _loaded.begin();
 	while (it != _loaded.end()) {
 		if (it->fileName == fileName) {
+			if (it->python) {
+				it->python->unload();
+			}
 			it = _loaded.erase(it);
 		} else {
 			++it;
@@ -394,7 +638,7 @@ void Manager::settingChanged(
 	descriptor->state.settings.insert(key, QJsonValue::fromVariant(value));
 	saveState();
 	for (auto &loaded : _loaded) {
-		if (loaded.fileName == fileName) {
+		if (loaded.fileName == fileName && loaded.bridge) {
 			loaded.bridge->settingsSet(key, value);
 			break;
 		}
@@ -408,6 +652,10 @@ void Manager::fireCallback(
 	for (auto &loaded : _loaded) {
 		if (loaded.fileName != fileName) {
 			continue;
+		}
+		if (loaded.python) {
+			loaded.python->fireCallback(callbackId, value);
+			break;
 		}
 		const DispatchGuard guard(loaded.runtime.get());
 		bool ok = false;
@@ -442,6 +690,9 @@ QVariantList Manager::settingsRows(const QString &fileName) {
 		if (loaded.fileName != fileName) {
 			continue;
 		}
+		if (loaded.python) {
+			return loaded.python->settingsRows();
+		}
 		const DispatchGuard guard(loaded.runtime.get());
 		bool ok = false;
 		const auto rows = loaded.runtime->callGlobal(
@@ -451,6 +702,22 @@ QVariantList Manager::settingsRows(const QString &fileName) {
 		return (ok && rows.typeId() == QMetaType::QVariantList)
 			? rows.toList()
 			: QVariantList();
+	}
+	if (descriptor->python) {
+		if (!PythonRuntime::Available()) {
+			return {};
+		}
+		auto python = std::make_unique<PythonRuntime>(fileName);
+		QString error;
+		if (!python->load(
+				descriptor->pythonModule,
+				descriptor->pythonCode,
+				descriptor->pythonPaths,
+				&error)) {
+			return {};
+		}
+		python->callInstance(u"onLoad"_q);
+		return python->settingsRows();
 	}
 	auto runtime = std::make_unique<Runtime>();
 	auto bridge = std::make_unique<Bridge>(
@@ -484,7 +751,9 @@ PluginDescriptor *Manager::findDescriptor(const QString &fileName) {
 
 Manager::Loaded *Manager::findLoaded(const QString &pluginId) {
 	for (auto &loaded : _loaded) {
-		if (loaded.id == pluginId) {
+		// Python plugins address the host by file name (their _m3e token),
+		// QuickJS plugins by their registered meta id.
+		if (loaded.id == pluginId || loaded.fileName == pluginId) {
 			return &loaded;
 		}
 	}
@@ -556,6 +825,16 @@ void Manager::onNewMessage(
 		{ u"out"_q, item->out() },
 	};
 	for (auto &loaded : _loaded) {
+		if (loaded.python) {
+			if (!loaded.pythonHooks.contains(u"new_message"_q)) {
+				continue;
+			}
+			const auto result = loaded.python->callInstance(
+				u"onMessageReceived"_q,
+				params);
+			Q_UNUSED(result);
+			continue;
+		}
 		const DispatchGuard guard(loaded.runtime.get());
 		bool ok = false;
 		loaded.runtime->callGlobal(
@@ -584,7 +863,11 @@ void Manager::resolveForPlugin(
 		const QString &asyncId,
 		const QVariant &result) {
 	if (const auto loaded = findLoaded(pluginId)) {
-		loaded->bridge->resolveAsync(asyncId, result);
+		if (loaded->python) {
+			loaded->python->resolveAsync(asyncId, result, true);
+		} else {
+			loaded->bridge->resolveAsync(asyncId, result);
+		}
 	}
 }
 
@@ -593,7 +876,11 @@ void Manager::rejectForPlugin(
 		const QString &asyncId,
 		const QString &error) {
 	if (const auto loaded = findLoaded(pluginId)) {
-		loaded->bridge->rejectAsync(asyncId, error);
+		if (loaded->python) {
+			loaded->python->resolveAsync(asyncId, error, false);
+		} else {
+			loaded->bridge->rejectAsync(asyncId, error);
+		}
 	}
 }
 
@@ -757,6 +1044,59 @@ QVariant Manager::hostCallFromPlugin(
 				});
 			});
 		return QVariantMap{ { u"__async"_q, asyncId } };
+	} else if (method == u"settings.get" || method == u"settings.set"
+			|| method == u"storage.get" || method == u"storage.set") {
+		QString fileName;
+		if (const auto descriptor = findDescriptor(pluginId)) {
+			fileName = pluginId;
+		} else {
+			for (const auto &descriptor : _descriptors) {
+				if (descriptor.meta.id == pluginId) {
+					fileName = descriptor.fileName;
+					break;
+				}
+			}
+		}
+		if (fileName.isEmpty()) {
+			return fail(u"Unknown plugin"_q);
+		}
+		const auto key = args.value(u"key"_q).toString();
+		if (method.ends_with(u".get"_q)) {
+			const auto fallback = args.value(u"fallback"_q);
+			return method.starts_with(u"settings"_q)
+				? settingValue(fileName, key, fallback)
+				: storageValue(fileName, key, fallback);
+		}
+		const auto value = args.value(u"value"_q);
+		if (method.starts_with(u"settings"_q)) {
+			settingChanged(fileName, key, value);
+		} else {
+			storageChanged(fileName, key, value);
+		}
+		return QVariant();
+	} else if (method == u"files.dataDir") {
+		QString fileName;
+		if (findDescriptor(pluginId)) {
+			fileName = pluginId;
+		} else {
+			for (const auto &descriptor : _descriptors) {
+				if (descriptor.meta.id == pluginId) {
+					fileName = descriptor.fileName;
+					break;
+				}
+			}
+		}
+		if (fileName.isEmpty()) {
+			return fail(u"Unknown plugin"_q);
+		}
+		const auto dir = _folder + u"/files/"_q
+			+ QFileInfo(fileName).completeBaseName();
+		QDir().mkpath(dir);
+		return dir;
+	} else if (method == u"ui.clipboardCopy") {
+		QGuiApplication::clipboard()->setText(
+			args.value(u"text"_q).toString());
+		return QVariant();
 	} else if (method == u"console.log") {
 		const auto level = args.value(u"level"_q).toString();
 		const auto text = args.value(u"text"_q).toString();
@@ -774,6 +1114,75 @@ QVariant Manager::hostCallFromPlugin(
 	return fail(u"Unknown method: "_q + method);
 }
 
+QString Manager::hostCallJson(
+		const QString &pluginId,
+		const QString &method,
+		const QString &argsJson) {
+	const auto doc = QJsonDocument::fromJson(argsJson.toUtf8());
+	const auto args = doc.isObject()
+		? doc.object().toVariantMap()
+		: QVariantMap();
+	QString error;
+	const auto result = hostCallFromPlugin(pluginId, method, args, &error);
+	if (!error.isEmpty()) {
+		return QString::fromUtf8(QJsonDocument(QJsonObject{
+			{ u"__error__"_q, error },
+		}).toJson(QJsonDocument::Compact));
+	}
+	const auto json = QJsonValue::fromVariant(result);
+	if (json.isObject()) {
+		return QString::fromUtf8(QJsonDocument(json.toObject())
+			.toJson(QJsonDocument::Compact));
+	}
+	if (json.isArray()) {
+		return QString::fromUtf8(QJsonDocument(json.toArray())
+			.toJson(QJsonDocument::Compact));
+	}
+	if (result.isNull()) {
+		return u"null"_q;
+	}
+	// Scalars have no standalone QJsonDocument: wrap in an array and
+	// strip the brackets.
+	auto text = QString::fromUtf8(QJsonDocument(QJsonArray{ json })
+		.toJson(QJsonDocument::Compact));
+	return text.mid(1, text.size() - 2);
+}
+
+QVariant Manager::storageValue(
+		const QString &fileName,
+		const QString &key,
+		const QVariant &fallback) const {
+	for (const auto &descriptor : _descriptors) {
+		if (descriptor.fileName == fileName) {
+			const auto it = descriptor.state.storage.constFind(key);
+			return (it != descriptor.state.storage.constEnd())
+				? it->toVariant()
+				: fallback;
+		}
+	}
+	return fallback;
+}
+
+void Manager::storageChanged(
+		const QString &fileName,
+		const QString &key,
+		const QVariant &value) {
+	const auto descriptor = findDescriptor(fileName);
+	if (!descriptor) {
+		return;
+	}
+	descriptor->state.storage.insert(
+		key,
+		QJsonValue::fromVariant(value));
+	saveState();
+	for (auto &loaded : _loaded) {
+		if (loaded.fileName == fileName && loaded.bridge) {
+			loaded.bridge->storageSet(key, value);
+			break;
+		}
+	}
+}
+
 bool Manager::processOutgoingMessage(
 		not_null<Main::Session*> session,
 		Api::MessageToSend &message) {
@@ -786,6 +1195,46 @@ bool Manager::processOutgoingMessage(
 	auto cancelled = false;
 	auto modified = false;
 	for (auto &loaded : _loaded) {
+		if (loaded.python) {
+			if (!loaded.pythonHooks.contains(u"send_message"_q)) {
+				continue;
+			}
+			const auto params = QVariantMap{
+				{ u"account"_q, accountIndex },
+				{ u"text"_q, text },
+				{ u"peerId"_q, double(peer->id.value) },
+				{ u"peerType"_q, PeerTypeOf(peer) },
+				{ u"replyTo"_q, double(
+					message.action.replyTo.messageId
+						? message.action.replyTo.messageId.msg.bare
+						: 0) },
+			};
+			const auto result = loaded.python->callInstance(
+				u"onSendMessageHook"_q,
+				params);
+			const auto map = result.typeId() == QMetaType::QVariantMap
+				? result.toMap()
+				: QVariantMap();
+			const auto strategy = map.value(u"strategy"_q).toInt();
+			if (strategy == 1 /* HookStrategy.Cancel */) {
+				cancelled = true;
+				break;
+			} else if (strategy == 2 || strategy == 3) {
+				const auto newText = map
+					.value(u"params"_q)
+					.toMap()
+					.value(u"text"_q)
+					.toString();
+				if (!newText.isEmpty() && newText != text) {
+					text = newText;
+					modified = true;
+				}
+				if (strategy == 3) {
+					break;
+				}
+			}
+			continue;
+		}
 		if (!loaded.bridge->sendHookEnabled()) {
 			continue;
 		}

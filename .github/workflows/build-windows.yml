@@ -29,6 +29,27 @@ jobs:
         working-directory: Telegram/lib_ui
         run: git apply --verbose "$GITHUB_WORKSPACE/patches/lib-ui-md3.patch"
 
+      # m3eGram Python plugins: fetch a python-build-standalone
+      # "install_only" SDK so the build does not depend on a runner Python.
+      - name: Download Python SDK (python-build-standalone)
+        shell: bash
+        run: |
+          set -e
+          api="https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest"
+          url=$(curl -fsSL "$api" \
+            | grep -o 'https://[^"]*x86_64-pc-windows-msvc-install_only\.tar\.gz' \
+            | grep 'cpython-3\.11' | head -1 || true)
+          if [ -z "$url" ]; then
+            url=$(curl -fsSL "$api" \
+              | grep -o 'https://[^"]*x86_64-pc-windows-msvc-install_only\.tar\.gz' \
+              | head -1)
+          fi
+          echo "Python SDK: $url"
+          mkdir -p python-sdk
+          curl -fsSL "$url" | tar -xz -C python-sdk
+          test -f python-sdk/python/include/Python.h
+          echo "M3E_PYTHON_SDK=$GITHUB_WORKSPACE/python-sdk/python" >> "$GITHUB_ENV"
+
       # windows-2022: default toolset v143/14.44 matches cmake_helpers -T v143,
       # ~100GB on D: for Libraries (windows-2025-vs2026 lost D:\ and has ~33GB)
       # C3859/C1076 (PCH virtual memory / heap limit) = commit-charge exhaustion:
@@ -53,7 +74,7 @@ jobs:
           TDESKTOP_API_HASH: ${{ secrets.TDESKTOP_API_HASH }}
         run: |
           cd Telegram
-          configure.bat x64 -D TDESKTOP_API_ID=%TDESKTOP_API_ID% -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH%
+          configure.bat x64 -D TDESKTOP_API_ID=%TDESKTOP_API_ID% -D TDESKTOP_API_HASH=%TDESKTOP_API_HASH% -D M3E_PYTHON_ROOT=%M3E_PYTHON_SDK%
 
       - name: Build
         shell: cmd
@@ -85,6 +106,12 @@ jobs:
           mkdir -p dist
           cp -v out/Release/Telegram.exe dist/Telegram-m3e-expressive-win64.exe
           cp -v out/Release/*.pdb dist/ 2>/dev/null || true
+          # Python plugin runtime: python3xx.dll + Lib/ must sit next to
+          # the exe (FindPythonHome probes applicationDirPath()/python).
+          if [ -d "$M3E_PYTHON_SDK" ]; then
+            mkdir -p dist/python
+            cp -r "$M3E_PYTHON_SDK/." dist/python/
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

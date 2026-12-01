@@ -8,7 +8,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "plugins/plugins_bridge.h"
+#include "plugins/plugins_python_runtime.h"
 #include "rpl/rpl.h"
+
+#include <QtCore/QByteArray>
 
 #include <map>
 #include <memory>
@@ -47,6 +50,12 @@ struct PluginDescriptor {
 	bool loadFailed = false;
 	QString error;
 	bool hasInstance = false;
+	// m3eGram: Python plugins (.py / .plugin / .elyx / .eaf) keep their
+	// resolved source and sys.path entries from the scan for load time.
+	bool python = false;
+	QByteArray pythonCode;
+	QStringList pythonPaths;
+	QString pythonModule;
 };
 
 // m3eGram: user plugin system (a QuickJS-based port of the exteraGram
@@ -97,6 +106,20 @@ public:
 		const QString &method,
 		const QVariantMap &args,
 		QString *error);
+	// JSON wrapper used by the Python `_m3e` module: parses argsJson,
+	// forwards to hostCallFromPlugin and wraps the result as {"v": ...}.
+	QString hostCallJson(
+		const QString &pluginId,
+		const QString &method,
+		const QString &argsJson);
+	[[nodiscard]] QVariant storageValue(
+		const QString &fileName,
+		const QString &key,
+		const QVariant &fallback) const;
+	void storageChanged(
+		const QString &fileName,
+		const QString &key,
+		const QVariant &value);
 
 	// Outgoing message hook, called from ApiWrap::sendMessage. Returns
 	// false when a plugin cancelled the send, possibly updates the text.
@@ -110,6 +133,9 @@ private:
 		QString id;
 		std::unique_ptr<Runtime> runtime;
 		std::unique_ptr<Bridge> bridge;
+		// m3eGram: exactly one of runtime/bridge (QuickJS) or python is set.
+		std::unique_ptr<PythonRuntime> python;
+		QStringList pythonHooks;
 	};
 	struct AccountSub {
 		rpl::lifetime outer;
@@ -125,6 +151,9 @@ private:
 	void loadState();
 	void saveState();
 	void scan();
+	void scanPythonPlugin(
+		PluginDescriptor &descriptor,
+		const QString &path);
 	void loadOne(PluginDescriptor &descriptor);
 	void unloadOne(const QString &fileName);
 	void unloadAll();

@@ -33,6 +33,7 @@ include(cmake/lib_fido2.cmake)
 include(cmake/lib_zxcvbn.cmake)
 include(cmake/lib_litehtml.cmake)
 include(cmake/lib_quickjs.cmake)
+include(cmake/lib_python.cmake)
 include(cmake/lib_widget_renderer.cmake)
 include(cmake/lib_widget_sandbox.cmake)
 include(cmake/td_export.cmake)
@@ -2286,12 +2287,16 @@ PRIVATE
     tgw/tgw_touch_lists.cpp
     tgw/tgw_wallet.cpp
     tgw/tgw_wallet.h
+    plugins/plugins_archive.cpp
+    plugins/plugins_archive.h
     plugins/plugins_bridge.cpp
     plugins/plugins_bridge.h
     plugins/plugins_converter.cpp
     plugins/plugins_converter.h
     plugins/plugins_manager.cpp
     plugins/plugins_manager.h
+    plugins/plugins_python_runtime.cpp
+    plugins/plugins_python_runtime.h
     plugins/plugins_runtime.cpp
     plugins/plugins_runtime.h
     ui/boxes/edit_invite_link_session.cpp
@@ -2673,6 +2678,7 @@ PRIVATE
     qrc/emoji_7.qrc
     qrc/emoji_8.qrc
     qrc/emoji_preview.qrc
+    qrc/plugins_sdk.qrc
     qrc/telegram/animations.qrc
     qrc/telegram/export.qrc
     qrc/telegram/export_rich.qrc
