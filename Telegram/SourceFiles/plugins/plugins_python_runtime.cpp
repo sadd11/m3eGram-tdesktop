@@ -77,7 +77,7 @@ struct PyApi {
 		const char *,
 		Py_ssize_t,
 		const char *);
-	int (*PyUnicode_Check)(PyObject *);
+	int (*PyObject_IsInstance)(PyObject *, PyObject *);
 	PyObject *(*PyUnicode_FromString)(const char *);
 	PyObject *(*PyUnicode_Join)(PyObject *, PyObject *);
 	PyObject *(*PyErr_Occurred)();
@@ -90,54 +90,18 @@ struct PyApi {
 	PyObject *(*PyTuple_New)(Py_ssize_t);
 	int (*PyTuple_SetItem)(PyObject *, Py_ssize_t, PyObject *);
 	PyObject *(*PyTuple_Pack)(Py_ssize_t, ...);
-	int (*PyList_Check)(PyObject *);
 	int (*PyList_Append)(PyObject *, PyObject *);
 	PyObject *(*PySys_GetObject)(const char *);
 	int (*PyArg_ParseTuple)(PyObject *, const char *, ...);
 	void (*Py_IncRef)(PyObject *);
 	void (*Py_DecRef)(PyObject *);
-	PyObject **Py_None;
+	PyObject *noneObject;
+	PyObject *unicodeType;
+	PyObject *listType;
 };
 
 PyApi _py = {};
 void *_pythonModule = nullptr;
-
-#define PyGILState_Ensure _py.PyGILState_Ensure
-#define PyGILState_Release _py.PyGILState_Release
-#define Py_IsInitialized _py.Py_IsInitialized
-#define Py_Initialize _py.Py_Initialize
-#define PyImport_ImportModule _py.PyImport_ImportModule
-#define PyImport_AddModule _py.PyImport_AddModule
-#define PyCFunction_New _py.PyCFunction_New
-#define PyModule_AddObject _py.PyModule_AddObject
-#define PyObject_GetAttrString _py.PyObject_GetAttrString
-#define PyObject_CallObject _py.PyObject_CallObject
-#define PyObject_Str _py.PyObject_Str
-#define PyUnicode_AsUTF8 _py.PyUnicode_AsUTF8
-#define PyUnicode_DecodeUTF8 _py.PyUnicode_DecodeUTF8
-#define PyUnicode_Check _py.PyUnicode_Check
-#define PyUnicode_FromString _py.PyUnicode_FromString
-#define PyUnicode_Join _py.PyUnicode_Join
-#define PyErr_Occurred _py.PyErr_Occurred
-#define PyErr_Fetch _py.PyErr_Fetch
-#define PyErr_NormalizeException _py.PyErr_NormalizeException
-#define PyErr_Clear _py.PyErr_Clear
-#define PyTuple_New _py.PyTuple_New
-#define PyTuple_SetItem _py.PyTuple_SetItem
-#define PyTuple_Pack _py.PyTuple_Pack
-#define PyList_Check _py.PyList_Check
-#define PyList_Append _py.PyList_Append
-#define PySys_GetObject _py.PySys_GetObject
-#define PyArg_ParseTuple _py.PyArg_ParseTuple
-#define Py_INCREF(o) _py.Py_IncRef(o)
-#define Py_DECREF(o) _py.Py_DecRef(o)
-#define Py_XDECREF(o) do { if (o) { _py.Py_DecRef(o); } } while (0)
-#define Py_XINCREF(o) do { if (o) { _py.Py_IncRef(o); } } while (0)
-#define Py_None (*_py.Py_None)
-#define Py_RETURN_NONE do { \
-		_py.Py_IncRef(Py_None); \
-		return Py_None; \
-	} while (0)
 
 template <typename T>
 [[nodiscard]] bool ResolvePythonSymbol(const char *name, T &slot) {
@@ -180,7 +144,7 @@ template <typename T>
 	M3E_PY_RESOLVE(PyObject_Str)
 	M3E_PY_RESOLVE(PyUnicode_AsUTF8)
 	M3E_PY_RESOLVE(PyUnicode_DecodeUTF8)
-	M3E_PY_RESOLVE(PyUnicode_Check)
+	M3E_PY_RESOLVE(PyObject_IsInstance)
 	M3E_PY_RESOLVE(PyUnicode_FromString)
 	M3E_PY_RESOLVE(PyUnicode_Join)
 	M3E_PY_RESOLVE(PyErr_Occurred)
@@ -190,26 +154,64 @@ template <typename T>
 	M3E_PY_RESOLVE(PyTuple_New)
 	M3E_PY_RESOLVE(PyTuple_SetItem)
 	M3E_PY_RESOLVE(PyTuple_Pack)
-	M3E_PY_RESOLVE(PyList_Check)
 	M3E_PY_RESOLVE(PyList_Append)
 	M3E_PY_RESOLVE(PySys_GetObject)
 	M3E_PY_RESOLVE(PyArg_ParseTuple)
 	M3E_PY_RESOLVE(Py_IncRef)
 	M3E_PY_RESOLVE(Py_DecRef)
 #undef M3E_PY_RESOLVE
-	if (!ResolvePythonSymbol("Py_None", _py.Py_None)) {
-		return fail("Py_None");
+	if (!ResolvePythonSymbol("_Py_NoneStruct", _py.noneObject)) {
+		return fail("_Py_NoneStruct");
+	}
+	if (!ResolvePythonSymbol("PyUnicode_Type", _py.unicodeType)) {
+		return fail("PyUnicode_Type");
+	}
+	if (!ResolvePythonSymbol("PyList_Type", _py.listType)) {
+		return fail("PyList_Type");
 	}
 	return true;
 }
 
+#define PyGILState_Ensure _py.PyGILState_Ensure
+#define PyGILState_Release _py.PyGILState_Release
+#define Py_IsInitialized _py.Py_IsInitialized
+#define Py_Initialize _py.Py_Initialize
+#define PyImport_ImportModule _py.PyImport_ImportModule
+#define PyImport_AddModule _py.PyImport_AddModule
+#define PyCFunction_New _py.PyCFunction_New
+#define PyModule_AddObject _py.PyModule_AddObject
+#define PyObject_GetAttrString _py.PyObject_GetAttrString
+#define PyObject_CallObject _py.PyObject_CallObject
+#define PyObject_Str _py.PyObject_Str
+#define PyUnicode_AsUTF8 _py.PyUnicode_AsUTF8
+#define PyUnicode_DecodeUTF8 _py.PyUnicode_DecodeUTF8
+#define PyUnicode_Check(o) (_py.PyObject_IsInstance(o, _py.unicodeType) == 1)
+#define PyUnicode_FromString _py.PyUnicode_FromString
+#define PyUnicode_Join _py.PyUnicode_Join
+#define PyErr_Occurred _py.PyErr_Occurred
+#define PyErr_Fetch _py.PyErr_Fetch
+#define PyErr_NormalizeException _py.PyErr_NormalizeException
+#define PyErr_Clear _py.PyErr_Clear
+#define PyTuple_New _py.PyTuple_New
+#define PyTuple_SetItem _py.PyTuple_SetItem
+#define PyTuple_Pack _py.PyTuple_Pack
+#define PyList_Check(o) (_py.PyObject_IsInstance(o, _py.listType) == 1)
+#define PyList_Append _py.PyList_Append
+#define PySys_GetObject _py.PySys_GetObject
+#define PyArg_ParseTuple _py.PyArg_ParseTuple
+#define Py_INCREF(o) _py.Py_IncRef(o)
+#define Py_DECREF(o) _py.Py_DecRef(o)
+#define Py_XDECREF(o) do { if (o) { _py.Py_DecRef(o); } } while (0)
+#define Py_XINCREF(o) do { if (o) { _py.Py_IncRef(o); } } while (0)
+#define Py_None (_py.noneObject)
+#define Py_RETURN_NONE do { \
+		_py.Py_IncRef(Py_None); \
+		return Py_None; \
+	} while (0)
+
 void InstallM3eModule();
 
 PythonRuntime::HostCallFn _hostCall;
-
-void PythonRuntime::SetHostCall(HostCallFn fn) {
-	_hostCall = std::move(fn);
-}
 
 [[nodiscard]] QString HostErrorJson(const QString &message) {
 	return QString::fromUtf8(QJsonDocument(QJsonObject{
@@ -531,16 +533,15 @@ bool _pythonReady = false;
 QString _pythonError;
 QString _sdkPath;
 
+#endif // M3E_PYTHON_PLUGIN
+
 } // namespace
 
-#else // !M3E_PYTHON_PLUGIN
-
-// ------------------------------------------------------- stub implementation
-
-void PythonRuntime::SetHostCall(HostCallFn) {
-}
-
+void PythonRuntime::SetHostCall(HostCallFn fn) {
+#ifdef M3E_PYTHON_PLUGIN
+	_hostCall = std::move(fn);
 #endif // M3E_PYTHON_PLUGIN
+}
 
 // =============================================================== public API
 
@@ -565,7 +566,8 @@ bool PythonRuntime::EnsureSdkExtracted(const QString &folder) {
 		u"ui/settings.py"_q,
 	};
 	for (const auto &name : files) {
-		const auto bytes = QResource(u":/plugins_sdk/"_q + name).data();
+		const auto resource = QResource(u":/plugins_sdk/"_q + name);
+		const auto bytes = resource.uncompressedData();
 		if (bytes.isEmpty()) {
 			continue;
 		}
@@ -661,8 +663,8 @@ bool PythonRuntime::EnsureRuntime(const QString &sdkFolder, QString *error) {
 	setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
 #endif
 
-	if (!_py.Py_IsInitialized()) {
-		_py.Py_Initialize();
+	if (!Py_IsInitialized()) {
+		Py_Initialize();
 	}
 	const GILGuard guard;
 
@@ -854,7 +856,7 @@ const QString &PythonRuntime::fileName() const {
 
 #else // !M3E_PYTHON_PLUGIN
 
-bool PythonRuntime::EnsureSdkExtracted(const QString &, QString *) {
+bool PythonRuntime::EnsureSdkExtracted(const QString &) {
 	return false;
 }
 
