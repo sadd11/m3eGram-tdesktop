@@ -465,7 +465,7 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 		Platform::SetWindowLiveBlur(this, Core::LiveBackgroundEnabled());
 	}, lifetime());
 
-	Core::liveBackgroundChanges().changes(
+	Core::liveBackgroundChanges().events(
 	) | rpl::on_next([=] {
 		applyLiveBackground(Core::LiveBackgroundEnabled());
 	}, lifetime());
