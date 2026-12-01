@@ -631,7 +631,7 @@ void Manager::ensurePythonRuntime() {
 	QObject::connect(
 		apiReply,
 		&QNetworkReply::finished,
-		this,
+		_nam.get(),
 		[this, apiReply] {
 			apiReply->deleteLater();
 			if (apiReply->error() != QNetworkReply::NoError) {
@@ -697,14 +697,14 @@ void Manager::ensurePythonRuntime() {
 			QObject::connect(
 				download,
 				&QNetworkReply::readyRead,
-				this,
+				_nam.get(),
 				[out, download] {
 					out->write(download->readAll());
 				});
 			QObject::connect(
 				download,
 				&QNetworkReply::finished,
-				this,
+				_nam.get(),
 				[this, download, out, tmp] {
 					const auto failed =
 						download->error() != QNetworkReply::NoError;
@@ -1255,14 +1255,14 @@ QVariant Manager::hostCallFromPlugin(
 			return fail(u"Unknown plugin"_q);
 		}
 		const auto key = args.value(u"key"_q).toString();
-		if (method.ends_with(u".get"_q)) {
+		if (method.endsWith(u".get"_q)) {
 			const auto fallback = args.value(u"fallback"_q);
-			return method.starts_with(u"settings"_q)
+			return method.startsWith(u"settings"_q)
 				? settingValue(fileName, key, fallback)
 				: storageValue(fileName, key, fallback);
 		}
 		const auto value = args.value(u"value"_q);
-		if (method.starts_with(u"settings"_q)) {
+		if (method.startsWith(u"settings"_q)) {
 			settingChanged(fileName, key, value);
 		} else {
 			storageChanged(fileName, key, value);
