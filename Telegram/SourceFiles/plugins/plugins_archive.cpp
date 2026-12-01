@@ -222,14 +222,14 @@ bool ExtractAll(
 		}
 		const auto entry = QString::fromUtf8(name);
 		// Reject absolute paths and parent traversal.
-		if (entry.startsWith(u'/'_q)
+		if (entry.startsWith(u'/')
 			|| entry.contains(u".."_q)
-			|| entry.contains(u'\\'_q)) {
+			|| entry.contains(u'\\')) {
 			status = unzGoToNextFile(zip);
 			continue;
 		}
 		const auto target = QDir(destDir).filePath(entry);
-		if (entry.endsWith(u'/'_q)) {
+		if (entry.endsWith(u'/')) {
 			QDir().mkpath(target);
 		} else {
 			QDir().mkpath(QFileInfo(target).absolutePath());
@@ -397,9 +397,9 @@ bool ExtractTarGz(
 		}
 
 		if (entry.isEmpty()
-			|| entry.startsWith(u'/'_q)
+			|| entry.startsWith(u'/')
 			|| entry.contains(u".."_q)
-			|| entry.contains(u'\\'_q)) {
+			|| entry.contains(u'\\')) {
 			if (!tar.skip(size + pad)) {
 				break;
 			}
