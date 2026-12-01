@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "rpl/rpl.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QStringList>
 
 #include <map>
 #include <memory>
@@ -158,6 +159,13 @@ private:
 	void unloadOne(const QString &fileName);
 	void unloadAll();
 	void loadEnabled();
+	// m3eGram: the CPython interpreter is downloaded on demand (not
+	// embedded in the build). ensurePythonRuntime() locates or fetches
+	// python-build-standalone into tdata/python; plugins that were
+	// skipped while it was missing are retried by loadPendingPython().
+	void ensurePythonRuntime();
+	void loadPendingPython();
+	void pythonRuntimeReady(bool ok, const QString &error);
 	void subscribeAccounts();
 	void subscribeAccount(int index, not_null<Main::Account*> account);
 	void onNewMessage(
@@ -187,6 +195,8 @@ private:
 	std::unordered_map<Main::Account*, std::shared_ptr<AccountSub>> _accountSubs;
 	rpl::lifetime _lifetime;
 	std::unique_ptr<QNetworkAccessManager> _nam;
+	QStringList _pythonPending;
+	bool _pythonEnsuring = false;
 	int _asyncCounter = 0;
 	bool _inited = false;
 

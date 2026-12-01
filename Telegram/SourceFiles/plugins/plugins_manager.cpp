@@ -101,7 +101,8 @@ void Manager::init() {
 			return hostCallJson(token, method, argsJson);
 		});
 	QString pythonError;
-	if (!PythonRuntime::EnsureRuntime(sdkFolder, &pythonError)) {
+	if (!PythonRuntime::EnsureRuntime(sdkFolder, &pythonError)
+		&& !pythonError.contains(u"not downloaded"_q)) {
 		qWarning() << "[plugins] python:" << pythonError;
 	}
 
@@ -109,6 +110,14 @@ void Manager::init() {
 	loadState();
 	scan();
 	loadEnabled();
+	// Python plugins whose interpreter is not on disk yet are deferred;
+	// ensurePythonRuntime() downloads python-build-standalone on demand.
+	for (const auto &descriptor : _descriptors) {
+		if (descriptor.python && descriptor.state.enabled) {
+			ensurePythonRuntime();
+			break;
+		}
+	}
 	subscribeAccounts();
 }
 
@@ -187,10 +196,10 @@ Plugin.register({
 }, new HelloWorldPlugin());
 )JS");
 
-	// m3eGram: bundled Python example (exteraGram-style), only when the
-	// interpreter is available so it does not show a load error otherwise.
-	if (PythonRuntime::Available()
-		&& !QFile::exists(dir.filePath(u"example.py"_q))
+	// m3eGram: bundled Python example (exteraGram-style). It stays
+	// disabled by default; enabling it triggers the on-demand download
+	// of the Python runtime.
+	if (!QFile::exists(dir.filePath(u"example.py"_q))
 		&& dir.entryList(QStringList(u"*.py"_q), QDir::Files).isEmpty()) {
 		QFile file(dir.filePath(u"example.py"_q));
 		if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -300,8 +309,7 @@ void Manager::scan() {
 		descriptor.fileName = fileName;
 		if (const auto it = _state.find(fileName); it != _state.end()) {
 			descriptor.state = it->second;
-		} else if (fileName == kExampleFileName
-				|| fileName == u"example.py"_q) {
+		} else if (fileName == kExampleFileName) {
 			// The bundled example starts enabled on the very first run so
 			// the feature is visible; it can be disabled any time.
 			descriptor.state.enabled = true;
@@ -437,6 +445,15 @@ void Manager::scanPythonPlugin(
 	descriptor.pythonPaths = paths;
 	descriptor.pythonModule = u"m3e_plugin_"_q + base;
 
+	if (!PythonRuntime::Available()) {
+		// Interpreter not initialized (not downloaded yet): assume the
+		// file is a plugin and let loadOne report real errors later.
+		descriptor.meta.id = base;
+		descriptor.meta.name = base;
+		descriptor.hasInstance = true;
+		return;
+	}
+
 	const auto metaJson = PythonRuntime::ScanMeta(
 		QString::fromUtf8(code));
 	const auto doc = QJsonDocument::fromJson(metaJson.toUtf8());
@@ -473,10 +490,11 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 			return;
 		}
 		if (!PythonRuntime::Available()) {
-			descriptor.loadFailed = true;
-			descriptor.error =
-				u"Python plugin support is not available in this build"_q;
-			recordError(descriptor.fileName, descriptor.error);
+			// Interpreter not ready (usually not downloaded yet): defer
+			// instead of failing - ensurePythonRuntime() retries later.
+			if (!_pythonPending.contains(descriptor.fileName)) {
+				_pythonPending.push_back(descriptor.fileName);
+			}
 			return;
 		}
 		auto python = std::make_unique<PythonRuntime>(descriptor.fileName);
@@ -573,6 +591,11 @@ void Manager::unloadOne(const QString &fileName) {
 }
 
 void Manager::unloadAll() {
+	for (auto &loaded : _loaded) {
+		if (loaded.python) {
+			loaded.python->unload();
+		}
+	}
 	_loaded.clear();
 }
 
@@ -584,6 +607,168 @@ void Manager::loadEnabled() {
 	}
 }
 
+void Manager::ensurePythonRuntime() {
+	if (PythonRuntime::Available()) {
+		loadPendingPython();
+		return;
+	}
+	if (_pythonEnsuring) {
+		return;
+	}
+	const auto sdkFolder = _folder + u"/sdk"_q;
+	QString error;
+	if (PythonRuntime::EnsureRuntime(sdkFolder, &error)) {
+		loadPendingPython();
+		return;
+	}
+
+	// Interpreter not on disk: fetch python-build-standalone
+	// "install_only" for this platform into tdata/python.
+	_pythonEnsuring = true;
+	const auto apiReply = _nam->get(QNetworkRequest(QUrl(
+		u"https://api.github.com/repos/astral-sh/"
+			"python-build-standalone/releases/latest"_q)));
+	QObject::connect(
+		apiReply,
+		&QNetworkReply::finished,
+		this,
+		[this, apiReply] {
+			apiReply->deleteLater();
+			if (apiReply->error() != QNetworkReply::NoError) {
+				pythonRuntimeReady(
+					false,
+					apiReply->errorString());
+				return;
+			}
+			const auto doc = QJsonDocument::fromJson(apiReply->readAll());
+			const auto arch =
+#ifdef Q_OS_WIN
+				u"x86_64-pc-windows-msvc"_q;
+#elif defined(Q_OS_MAC)
+			u"aarch64-apple-darwin"_q;
+#else
+			u"x86_64-unknown-linux-gnu"_q;
+#endif
+			auto url = QString();
+			auto fallback = QString();
+			const auto assets = doc.object()
+				.value(u"assets"_q)
+				.toArray();
+			for (const auto &asset : assets) {
+				const auto object = asset.toObject();
+				const auto name = object
+					.value(u"name"_q)
+					.toString();
+				const auto link = object
+					.value(u"browser_download_url"_q)
+					.toString();
+				if (!name.endsWith(u"install_only.tar.gz"_q)
+					|| !name.contains(arch)) {
+					continue;
+				}
+				if (name.contains(u"cpython-3.11"_q)) {
+					url = link;
+					break;
+				}
+				if (fallback.isEmpty()) {
+					fallback = link;
+				}
+			}
+			if (url.isEmpty()) {
+				url = fallback;
+			}
+			if (url.isEmpty()) {
+				pythonRuntimeReady(
+					false,
+					u"Python SDK asset not found"_q);
+				return;
+			}
+			const auto tmp = QDir::temp().filePath(
+				u"m3e-python-runtime.tar.gz"_q);
+			auto *out = new QFile(tmp);
+			if (!out->open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+				delete out;
+				pythonRuntimeReady(
+					false,
+					u"Cannot write "_q + tmp);
+				return;
+			}
+			const auto download = _nam->get(QNetworkRequest(QUrl(url)));
+			QObject::connect(
+				download,
+				&QNetworkReply::readyRead,
+				this,
+				[out, download] {
+					out->write(download->readAll());
+				});
+			QObject::connect(
+				download,
+				&QNetworkReply::finished,
+				this,
+				[this, download, out, tmp] {
+					const auto failed =
+						download->error() != QNetworkReply::NoError;
+					const auto errorText = download->errorString();
+					download->deleteLater();
+					out->close();
+					const auto path = out->fileName();
+					delete out;
+					if (failed) {
+						QFile::remove(path);
+						pythonRuntimeReady(false, errorText);
+						return;
+					}
+					// install_only archives unpack to a top-level
+					// python/ directory -> extract into tdata/.
+					QString extractError;
+					if (!Archive::ExtractTarGz(
+							path,
+							cWorkingDir() + u"tdata"_q,
+							&extractError)) {
+						QFile::remove(path);
+						pythonRuntimeReady(false, extractError);
+						return;
+					}
+					QFile::remove(path);
+					pythonRuntimeReady(true, QString());
+				});
+		});
+}
+
+void Manager::loadPendingPython() {
+	const auto pending = std::move(_pythonPending);
+	_pythonPending.clear();
+	QString error;
+	if (!PythonRuntime::Available()
+		&& !PythonRuntime::EnsureRuntime(_folder + u"/sdk"_q, &error)) {
+		for (const auto &fileName : pending) {
+			recordError(fileName, error);
+		}
+		_changed.fire({});
+		return;
+	}
+	for (const auto &fileName : pending) {
+		if (const auto descriptor = findDescriptor(fileName);
+			descriptor && descriptor->state.enabled) {
+			loadOne(*descriptor);
+		}
+	}
+	_changed.fire({});
+}
+
+void Manager::pythonRuntimeReady(bool ok, const QString &error) {
+	_pythonEnsuring = false;
+	if (!ok) {
+		for (const auto &fileName : _pythonPending) {
+			recordError(fileName, error);
+		}
+		_pythonPending.clear();
+		_changed.fire({});
+		return;
+	}
+	loadPendingPython();
+}
+
 void Manager::setEnabled(const QString &fileName, bool enabled) {
 	const auto descriptor = findDescriptor(fileName);
 	if (!descriptor || descriptor->state.enabled == enabled) {
@@ -593,6 +778,9 @@ void Manager::setEnabled(const QString &fileName, bool enabled) {
 	saveState();
 	if (enabled) {
 		loadOne(*descriptor);
+		if (descriptor->python) {
+			ensurePythonRuntime();
+		}
 	} else {
 		unloadOne(fileName);
 	}
@@ -605,6 +793,12 @@ void Manager::reload() {
 	scan();
 	saveState();
 	loadEnabled();
+	for (const auto &descriptor : _descriptors) {
+		if (descriptor.python && descriptor.state.enabled) {
+			ensurePythonRuntime();
+			break;
+		}
+	}
 	_changed.fire({});
 }
 

@@ -13,6 +13,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <gsl/gsl>
 #include <minizip/unzip.h>
+#include <zlib.h>
+
+#include <algorithm>
+#include <cstring>
 
 namespace Plugins::Archive {
 namespace {
@@ -248,6 +252,201 @@ bool ExtractAll(
 			}
 		}
 		status = unzGoToNextFile(zip);
+	}
+	return true;
+}
+
+namespace {
+
+// Streaming reader over a gzipped tar (install_only SDKs are ~50 MB
+// compressed / ~200 MB unpacked, so nothing is buffered whole).
+class TarReader final {
+public:
+	explicit TarReader(const QString &path) {
+		_file = gzopen(QFile::encodeName(path).constData(), "rb");
+	}
+	~TarReader() {
+		if (_file) {
+			gzclose(_file);
+		}
+	}
+	TarReader(const TarReader &) = delete;
+	TarReader &operator=(const TarReader &) = delete;
+
+	[[nodiscard]] bool ok() const {
+		return _file != nullptr;
+	}
+	[[nodiscard]] bool read(void *dst, size_t size) {
+		size_t done = 0;
+		while (done < size) {
+			const auto got = gzread(
+				_file,
+				static_cast<char*>(dst) + done,
+				unsigned(size - done));
+			if (got <= 0) {
+				return false;
+			}
+			done += size_t(got);
+		}
+		return true;
+	}
+	[[nodiscard]] bool skip(quint64 size) {
+		auto buffer = QByteArray(64 * 1024, 0);
+		while (size > 0) {
+			const auto chunk = std::min<quint64>(size, buffer.size());
+			if (!read(buffer.data(), size_t(chunk))) {
+				return false;
+			}
+			size -= chunk;
+		}
+		return true;
+	}
+
+private:
+	gzFile _file = nullptr;
+};
+
+[[nodiscard]] QString TarField(
+		const char *header,
+		int offset,
+		int length) {
+	const auto raw = QByteArray::fromRawData(header + offset, length);
+	return QString::fromUtf8(raw.constData(), raw.indexOf('\0'));
+}
+
+[[nodiscard]] quint64 TarSize(const char *header) {
+	// Size is an octal ASCII field; base-256 (binary) sizes are not used
+	// by python-build-standalone archives.
+	auto value = quint64(0);
+	for (auto i = 124; i < 136; ++i) {
+		const auto c = uchar(header[i]);
+		if (c < '0' || c > '7') {
+			break;
+		}
+		value = value * 8 + quint64(c - '0');
+	}
+	return value;
+}
+
+} // namespace
+
+bool ExtractTarGz(
+		const QString &path,
+		const QString &destDir,
+		QString *error) {
+	auto tar = TarReader(path);
+	if (!tar.ok()) {
+		if (error) {
+			*error = u"Cannot open archive"_q;
+		}
+		return false;
+	}
+	QDir().mkpath(destDir);
+	auto header = QByteArray(512, 0);
+	auto longName = QString();
+	auto files = 0;
+	while (tar.read(header.data(), 512)) {
+		if (header.startsWith(QByteArray(512, 0))) {
+			break; // end-of-archive marker
+		}
+		const auto type = header[156];
+		const auto size = TarSize(header.constData());
+		const auto name = TarField(header.constData(), 0, 100);
+		const auto prefix = TarField(header.constData(), 345, 155);
+		auto entry = name;
+		if (!prefix.isEmpty() && !name.isEmpty()) {
+			entry = prefix + u'/' + name;
+		}
+		const auto pad = (512 - (size % 512)) % 512;
+
+		if (type == 'L') { // GNU long name: data is the real entry name
+			auto data = QByteArray(int(size), 0);
+			if (!tar.read(data.data(), data.size())
+				|| !tar.skip(pad)) {
+				break;
+			}
+			longName = QString::fromUtf8(
+				data.constData(),
+				data.indexOf('\0'));
+			continue;
+		}
+		if (type == 'x' || type == 'g') { // pax extended header
+			auto data = QByteArray(int(size), 0);
+			if (!tar.read(data.data(), data.size())
+				|| !tar.skip(pad)) {
+				break;
+			}
+			if (type == 'x') {
+				// Records look like "27 path=python/Lib/foo.py\n".
+				const auto text = QString::fromUtf8(data);
+				const auto pos = text.indexOf(u" path="_q);
+				if (pos >= 0) {
+					const auto end = text.indexOf(
+						u'\n',
+						pos + 6);
+					longName = text.mid(
+						pos + 6,
+						(end < 0 ? text.size() : end) - pos - 6);
+				}
+			}
+			continue;
+		}
+		if (!longName.isEmpty()) {
+			entry = longName;
+			longName.clear();
+		}
+
+		if (entry.isEmpty()
+			|| entry.startsWith(u'/'_q)
+			|| entry.contains(u".."_q)
+			|| entry.contains(u'\\'_q)) {
+			if (!tar.skip(size + pad)) {
+				break;
+			}
+			continue;
+		}
+		const auto target = QDir(destDir).filePath(entry);
+		if (type == '5') { // directory
+			QDir().mkpath(target);
+			if (!tar.skip(size + pad)) {
+				break;
+			}
+			continue;
+		}
+		if (type != '0' && type != '\0' && type != 0) {
+			// symlinks, devices, etc: skip payload entirely.
+			if (!tar.skip(size + pad)) {
+				break;
+			}
+			continue;
+		}
+		QDir().mkpath(QFileInfo(target).absolutePath());
+		QFile out(target);
+		if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+			if (!tar.skip(size + pad)) {
+				break;
+			}
+			continue;
+		}
+		auto buffer = QByteArray(kReadChunk, 0);
+		auto left = size;
+		while (left > 0) {
+			const auto chunk = std::min<quint64>(left, buffer.size());
+			if (!tar.read(buffer.data(), size_t(chunk))) {
+				break;
+			}
+			out.write(buffer.constData(), int(chunk));
+			left -= chunk;
+		}
+		out.close();
+		if (!tar.skip(pad)) {
+			break;
+		}
+		++files;
+	}
+	if (error && files == 0) {
+		*error = u"Archive contains no files"_q;
+		return false;
 	}
 	return true;
 }

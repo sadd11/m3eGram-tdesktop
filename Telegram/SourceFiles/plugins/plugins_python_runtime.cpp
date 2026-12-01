@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "plugins/plugins_python_runtime.h"
 
+#include "settings.h"
+
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -20,11 +22,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <optional>
 
 #ifdef M3E_PYTHON_PLUGIN
-#include <Python.h>
-#endif
-
 #ifdef Q_OS_WIN
 #include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+#include <cstdint>
+#include <cstdlib>
 #endif
 
 namespace Plugins {
@@ -33,6 +37,173 @@ namespace {
 #ifdef M3E_PYTHON_PLUGIN
 
 // ---------------------------------------------------------------- host router
+
+// ---- minimal CPython ABI -------------------------------------------------
+//
+// m3eGram does not link against a Python SDK at build time: the
+// interpreter (python-build-standalone, downloaded at runtime into
+// tdata/python) is loaded dynamically and every Py* entry point used
+// below is resolved with GetProcAddress/dlsym. The declarations mirror
+// the public C API of CPython 3.8+ closely enough for the subset we
+// call; opaque structs stay incomplete on purpose.
+
+typedef intptr_t Py_ssize_t;
+struct _object;
+typedef _object PyObject;
+typedef int PyGILState_STATE;
+enum { METH_VARARGS = 0x0001 };
+typedef PyObject *(*PyCFunction)(PyObject *, PyObject *);
+struct PyMethodDef {
+	const char *ml_name;
+	PyCFunction ml_meth;
+	int ml_flags;
+	const char *ml_doc;
+};
+
+struct PyApi {
+	PyGILState_STATE (*PyGILState_Ensure)();
+	void (*PyGILState_Release)(PyGILState_STATE);
+	int (*Py_IsInitialized)();
+	void (*Py_Initialize)();
+	PyObject *(*PyImport_ImportModule)(const char *);
+	PyObject *(*PyImport_AddModule)(const char *);
+	PyObject *(*PyCFunction_New)(PyMethodDef *, PyObject *);
+	int (*PyModule_AddObject)(PyObject *, const char *, PyObject *);
+	PyObject *(*PyObject_GetAttrString)(PyObject *, const char *);
+	PyObject *(*PyObject_CallObject)(PyObject *, PyObject *);
+	PyObject *(*PyObject_Str)(PyObject *);
+	char *(*PyUnicode_AsUTF8)(PyObject *);
+	PyObject *(*PyUnicode_DecodeUTF8)(
+		const char *,
+		Py_ssize_t,
+		const char *);
+	int (*PyUnicode_Check)(PyObject *);
+	PyObject *(*PyUnicode_FromString)(const char *);
+	PyObject *(*PyUnicode_Join)(PyObject *, PyObject *);
+	PyObject *(*PyErr_Occurred)();
+	void (*PyErr_Fetch)(PyObject **, PyObject **, PyObject **);
+	void (*PyErr_NormalizeException)(
+		PyObject **,
+		PyObject **,
+		PyObject **);
+	void (*PyErr_Clear)();
+	PyObject *(*PyTuple_New)(Py_ssize_t);
+	int (*PyTuple_SetItem)(PyObject *, Py_ssize_t, PyObject *);
+	PyObject *(*PyTuple_Pack)(Py_ssize_t, ...);
+	int (*PyList_Check)(PyObject *);
+	int (*PyList_Append)(PyObject *, PyObject *);
+	PyObject *(*PySys_GetObject)(const char *);
+	int (*PyArg_ParseTuple)(PyObject *, const char *, ...);
+	void (*Py_IncRef)(PyObject *);
+	void (*Py_DecRef)(PyObject *);
+	PyObject **Py_None;
+};
+
+PyApi _py = {};
+void *_pythonModule = nullptr;
+
+#define PyGILState_Ensure _py.PyGILState_Ensure
+#define PyGILState_Release _py.PyGILState_Release
+#define Py_IsInitialized _py.Py_IsInitialized
+#define Py_Initialize _py.Py_Initialize
+#define PyImport_ImportModule _py.PyImport_ImportModule
+#define PyImport_AddModule _py.PyImport_AddModule
+#define PyCFunction_New _py.PyCFunction_New
+#define PyModule_AddObject _py.PyModule_AddObject
+#define PyObject_GetAttrString _py.PyObject_GetAttrString
+#define PyObject_CallObject _py.PyObject_CallObject
+#define PyObject_Str _py.PyObject_Str
+#define PyUnicode_AsUTF8 _py.PyUnicode_AsUTF8
+#define PyUnicode_DecodeUTF8 _py.PyUnicode_DecodeUTF8
+#define PyUnicode_Check _py.PyUnicode_Check
+#define PyUnicode_FromString _py.PyUnicode_FromString
+#define PyUnicode_Join _py.PyUnicode_Join
+#define PyErr_Occurred _py.PyErr_Occurred
+#define PyErr_Fetch _py.PyErr_Fetch
+#define PyErr_NormalizeException _py.PyErr_NormalizeException
+#define PyErr_Clear _py.PyErr_Clear
+#define PyTuple_New _py.PyTuple_New
+#define PyTuple_SetItem _py.PyTuple_SetItem
+#define PyTuple_Pack _py.PyTuple_Pack
+#define PyList_Check _py.PyList_Check
+#define PyList_Append _py.PyList_Append
+#define PySys_GetObject _py.PySys_GetObject
+#define PyArg_ParseTuple _py.PyArg_ParseTuple
+#define Py_INCREF(o) _py.Py_IncRef(o)
+#define Py_DECREF(o) _py.Py_DecRef(o)
+#define Py_XDECREF(o) do { if (o) { _py.Py_DecRef(o); } } while (0)
+#define Py_XINCREF(o) do { if (o) { _py.Py_IncRef(o); } } while (0)
+#define Py_None (*_py.Py_None)
+#define Py_RETURN_NONE do { \
+		_py.Py_IncRef(Py_None); \
+		return Py_None; \
+	} while (0)
+
+template <typename T>
+[[nodiscard]] bool ResolvePythonSymbol(const char *name, T &slot) {
+#ifdef Q_OS_WIN
+	const auto proc = GetProcAddress(
+		reinterpret_cast<HMODULE>(_pythonModule),
+		name);
+#else
+	const auto proc = dlsym(_pythonModule, name);
+#endif
+	if (!proc) {
+		return false;
+	}
+	slot = reinterpret_cast<T>(proc);
+	return true;
+}
+
+[[nodiscard]] bool ResolvePythonSymbols(QString *error) {
+	const auto fail = [&](const char *name) {
+		if (error) {
+			*error = u"Missing python export: %1"_q.arg(
+				QString::fromLatin1(name));
+		}
+		return false;
+	};
+#define M3E_PY_RESOLVE(member) \
+	if (!ResolvePythonSymbol(#member, _py.member)) { \
+		return fail(#member); \
+	}
+	M3E_PY_RESOLVE(PyGILState_Ensure)
+	M3E_PY_RESOLVE(PyGILState_Release)
+	M3E_PY_RESOLVE(Py_IsInitialized)
+	M3E_PY_RESOLVE(Py_Initialize)
+	M3E_PY_RESOLVE(PyImport_ImportModule)
+	M3E_PY_RESOLVE(PyImport_AddModule)
+	M3E_PY_RESOLVE(PyCFunction_New)
+	M3E_PY_RESOLVE(PyModule_AddObject)
+	M3E_PY_RESOLVE(PyObject_GetAttrString)
+	M3E_PY_RESOLVE(PyObject_CallObject)
+	M3E_PY_RESOLVE(PyObject_Str)
+	M3E_PY_RESOLVE(PyUnicode_AsUTF8)
+	M3E_PY_RESOLVE(PyUnicode_DecodeUTF8)
+	M3E_PY_RESOLVE(PyUnicode_Check)
+	M3E_PY_RESOLVE(PyUnicode_FromString)
+	M3E_PY_RESOLVE(PyUnicode_Join)
+	M3E_PY_RESOLVE(PyErr_Occurred)
+	M3E_PY_RESOLVE(PyErr_Fetch)
+	M3E_PY_RESOLVE(PyErr_NormalizeException)
+	M3E_PY_RESOLVE(PyErr_Clear)
+	M3E_PY_RESOLVE(PyTuple_New)
+	M3E_PY_RESOLVE(PyTuple_SetItem)
+	M3E_PY_RESOLVE(PyTuple_Pack)
+	M3E_PY_RESOLVE(PyList_Check)
+	M3E_PY_RESOLVE(PyList_Append)
+	M3E_PY_RESOLVE(PySys_GetObject)
+	M3E_PY_RESOLVE(PyArg_ParseTuple)
+	M3E_PY_RESOLVE(Py_IncRef)
+	M3E_PY_RESOLVE(Py_DecRef)
+#undef M3E_PY_RESOLVE
+	if (!ResolvePythonSymbol("Py_None", _py.Py_None)) {
+		return fail("Py_None");
+	}
+	return true;
+}
+
+void InstallM3eModule();
 
 PythonRuntime::HostCallFn _hostCall;
 
@@ -183,7 +354,7 @@ struct GILGuard final {
 			TakePythonError();
 			return QString();
 		}
-		PyTuple_SET_ITEM(tuple, index++, item);
+		PyTuple_SetItem(tuple, index++, item);
 	}
 	auto *result = PyObject_CallObject(fn, tuple);
 	Py_DECREF(tuple);
@@ -273,47 +444,87 @@ PyMethodDef _m3eMethods[] = {
 	{ nullptr, nullptr, 0, nullptr },
 };
 
-PyModuleDef _m3eModule = {
-	PyModuleDef_HEAD_INIT,
-	"_m3e",
-	nullptr,
-	-1,
-	_m3eMethods,
-};
-
-PyObject *PyInit__m3e(void) {
-	return PyModule_Create(&_m3eModule);
+// The bundled SDK .py files are plain resources; _m3e is a tiny C
+// module created after Py_Initialize (no PyImport_AppendInittab needed
+// with a dynamically loaded interpreter).
+void InstallM3eModule() {
+	const auto module = PyImport_AddModule("_m3e");
+	if (!module) {
+		return;
+	}
+	for (auto def = _m3eMethods; def->ml_name; ++def) {
+		// PyModule_AddObject steals the reference.
+		if (const auto fn = PyCFunction_New(def, nullptr)) {
+			PyModule_AddObject(module, def->ml_name, fn);
+		}
+	}
 }
 
 // ------------------------------------------------------------- interpreter
+
+// Highest-versioned python3xx.dll in a Python home (python3.dll is the
+// stable-ABI shim and lacks the full API, so it is skipped).
+[[nodiscard]] QString FindPythonDll(const QString &home) {
+	const QDir dir(home);
+	auto best = QString();
+	auto bestVersion = 0;
+	const auto consider = [&](const QString &name) {
+		// "python311.dll" -> 311, "libpython3.11.so" -> 311
+		const auto start = name.indexOf(u"python"_q) + 6;
+		auto end = start;
+		while (end < name.size()
+				&& (name[end].isDigit() || name[end] == u'.')) {
+			++end;
+		}
+		const auto version = name.mid(start, end - start)
+			.remove(u'.')
+			.toInt();
+		if (version > bestVersion) {
+			bestVersion = version;
+			best = name;
+		}
+	};
+	for (const auto &info : dir.entryInfoList(
+			QStringList{
+				u"python3??.dll"_q,
+				u"libpython3*.so*"_q,
+				u"libpython3*.dylib"_q,
+			},
+			QDir::Files)) {
+		const auto name = info.fileName();
+		if (name == u"python3.dll"_q || name == u"libpython3.so"_q) {
+			continue;
+		}
+		consider(name);
+	}
+	return best.isEmpty() ? QString() : dir.filePath(best);
+}
+
+[[nodiscard]] bool LooksLikePythonHome(const QString &path) {
+	return QFile::exists(path + u"/Lib/os.py"_q)
+		|| QFile::exists(path + u"/lib/python3.11/os.py"_q)
+		|| !FindPythonDll(path).isEmpty();
+}
 
 [[nodiscard]] QString FindPythonHome() {
 	if (const auto env = qEnvironmentVariable("M3E_PYTHONHOME");
 		!env.isEmpty()) {
 		return QDir(env).absolutePath();
 	}
-#ifdef M3E_PYTHON_ROOT
-	return QString::fromUtf8(M3E_PYTHON_ROOT);
-#else
 	const auto appDir = QCoreApplication::applicationDirPath();
 	for (const auto &candidate : {
+			cWorkingDir() + u"tdata/python"_q,
 			appDir + u"/python"_q,
 			appDir + u"/../python"_q,
 			appDir + u"/../../python"_q,
 		}) {
 		if (QFile::exists(candidate + u"/python3.dll"_q)
-			|| QFile::exists(candidate + u"/python311.dll"_q)) {
+			|| QFile::exists(candidate + u"/python311.dll"_q)
+			|| !FindPythonDll(candidate).isEmpty()) {
 			return QDir(candidate).absolutePath();
 		}
 	}
 	return QString();
-#endif
-}
-
-[[nodiscard]] bool LooksLikePythonHome(const QString &path) {
-	return QFile::exists(path + u"/Lib/os.py"_q)
-		|| QFile::exists(path + u"/python311.zip"_q)
-		|| QFile::exists(path + u"/lib/python3.11/os.py"_q);
 }
 
 bool _pythonReady = false;
@@ -385,14 +596,6 @@ bool PythonRuntime::EnsureRuntime(const QString &sdkFolder, QString *error) {
 		return false;
 	}
 
-	// First call performs Py_Initialize on the calling (main) thread;
-	// afterwards every entry guards the GIL like a normal embedded call.
-	const auto alreadyInitialized = Py_IsInitialized();
-	std::optional<GILGuard> guard;
-	if (alreadyInitialized) {
-		guard.emplace();
-	}
-
 	auto fail = [&](const QString &message) {
 		_pythonError = message;
 		if (error) {
@@ -403,7 +606,12 @@ bool PythonRuntime::EnsureRuntime(const QString &sdkFolder, QString *error) {
 
 	auto home = FindPythonHome();
 	if (home.isEmpty()) {
-		return fail(u"Python runtime not found (set M3E_PYTHONHOME)"_q);
+		// Not downloaded yet - deliberately NOT cached in _pythonError so
+		// a retry after the runtime download can still succeed.
+		if (error) {
+			*error = u"Python runtime is not downloaded yet"_q;
+		}
+		return false;
 	}
 	if (!LooksLikePythonHome(home)) {
 		// Maybe the parent of the `python` folder was passed.
@@ -415,34 +623,50 @@ bool PythonRuntime::EnsureRuntime(const QString &sdkFolder, QString *error) {
 		}
 	}
 
+	const auto dllPath = FindPythonDll(home);
+	if (dllPath.isEmpty()) {
+		return fail(u"No python shared library in "_q + home);
+	}
+
 #ifdef Q_OS_WIN
 	// Let the loader find python3xx.dll next to the stdlib.
-	const auto homeNative = reinterpret_cast<LPCWSTR>(
+	AddDllDirectory(reinterpret_cast<LPCWSTR>(
+		home.toStdWString().c_str()));
+	_pythonModule = LoadLibraryW(reinterpret_cast<LPCWSTR>(
+		dllPath.toStdWString().c_str()));
+#else
+	_pythonModule = dlopen(
+		QFile::encodeName(dllPath).constData(),
+		RTLD_NOW | RTLD_GLOBAL);
+#endif
+	if (!_pythonModule) {
+		return fail(u"Cannot load "_q + dllPath);
+	}
+	QString symbolError;
+	if (!ResolvePythonSymbols(&symbolError)) {
+		return fail(symbolError);
+	}
+
+	// Point the interpreter at the downloaded home before Py_Initialize
+	// (plain Py_Initialize still reads PYTHONHOME/PYTHONPATH).
+#ifdef Q_OS_WIN
+	SetEnvironmentVariableW(
+		L"PYTHONHOME",
 		home.toStdWString().c_str());
-	AddDllDirectory(homeNative);
+	SetEnvironmentVariableW(L"PYTHONNOUSERSITE", L"1");
+	SetEnvironmentVariableW(L"PYTHONDONTWRITEBYTECODE", L"1");
+#else
+	setenv("PYTHONHOME", home.toUtf8().constData(), 1);
+	setenv("PYTHONNOUSERSITE", "1", 1);
+	setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
 #endif
 
-	PyImport_AppendInittab("_m3e", PyInit__m3e);
-
-	PyConfig config;
-	PyConfig_InitIsolatedConfig(&config);
-	config.install_signal_handlers = 0;
-	config.use_hash_seed = -1;
-	const auto programName = u"m3eGram"_q.toStdWString();
-	const auto homeWide = home.toStdWString();
-	PyConfig_SetString(&config, &config.program_name, programName.c_str());
-	PyConfig_SetString(&config, &config.home, homeWide.c_str());
-
-	const auto status = Py_InitializeFromConfig(&config);
-	PyConfig_Clear(&config);
-	if (PyStatus_Exception(status)) {
-		QString detail;
-		if (status.err_msg) {
-			detail = QString::fromUtf8(status.err_msg);
-			PyMem_RawFree(const_cast<char *>(status.err_msg));
-		}
-		return fail(u"Py_InitializeFromConfig failed: "_q + detail);
+	if (!_py.Py_IsInitialized()) {
+		_py.Py_Initialize();
 	}
+	const GILGuard guard;
+
+	InstallM3eModule();
 
 	// Make sure the SDK folder is importable.
 	_sdkPath = sdkFolder;

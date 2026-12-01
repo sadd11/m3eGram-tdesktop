@@ -35,4 +35,12 @@ namespace Plugins::Archive {
 	const QString &destDir,
 	QString *error = nullptr);
 
+// m3eGram: extract a .tar.gz (python-build-standalone "install_only"
+// archives) into `destDir`. Handles ustar prefixes, GNU long names and
+// basic pax path overrides; symlinks and exotic types are skipped.
+[[nodiscard]] bool ExtractTarGz(
+	const QString &path,
+	const QString &destDir,
+	QString *error = nullptr);
+
 } // namespace Plugins::Archive
