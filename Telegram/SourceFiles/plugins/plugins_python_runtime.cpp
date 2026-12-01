@@ -77,7 +77,7 @@ struct PyApi {
 		const char *,
 		Py_ssize_t,
 		const char *);
-	int (*PyUnicode_Check)(PyObject *);
+	int (*PyObject_IsInstance)(PyObject *, PyObject *);
 	PyObject *(*PyUnicode_FromString)(const char *);
 	PyObject *(*PyUnicode_Join)(PyObject *, PyObject *);
 	PyObject *(*PyErr_Occurred)();
@@ -90,13 +90,14 @@ struct PyApi {
 	PyObject *(*PyTuple_New)(Py_ssize_t);
 	int (*PyTuple_SetItem)(PyObject *, Py_ssize_t, PyObject *);
 	PyObject *(*PyTuple_Pack)(Py_ssize_t, ...);
-	int (*PyList_Check)(PyObject *);
 	int (*PyList_Append)(PyObject *, PyObject *);
 	PyObject *(*PySys_GetObject)(const char *);
 	int (*PyArg_ParseTuple)(PyObject *, const char *, ...);
 	void (*Py_IncRef)(PyObject *);
 	void (*Py_DecRef)(PyObject *);
 	PyObject *noneObject;
+	PyObject *unicodeType;
+	PyObject *listType;
 };
 
 PyApi _py = {};
@@ -143,7 +144,7 @@ template <typename T>
 	M3E_PY_RESOLVE(PyObject_Str)
 	M3E_PY_RESOLVE(PyUnicode_AsUTF8)
 	M3E_PY_RESOLVE(PyUnicode_DecodeUTF8)
-	M3E_PY_RESOLVE(PyUnicode_Check)
+	M3E_PY_RESOLVE(PyObject_IsInstance)
 	M3E_PY_RESOLVE(PyUnicode_FromString)
 	M3E_PY_RESOLVE(PyUnicode_Join)
 	M3E_PY_RESOLVE(PyErr_Occurred)
@@ -153,7 +154,6 @@ template <typename T>
 	M3E_PY_RESOLVE(PyTuple_New)
 	M3E_PY_RESOLVE(PyTuple_SetItem)
 	M3E_PY_RESOLVE(PyTuple_Pack)
-	M3E_PY_RESOLVE(PyList_Check)
 	M3E_PY_RESOLVE(PyList_Append)
 	M3E_PY_RESOLVE(PySys_GetObject)
 	M3E_PY_RESOLVE(PyArg_ParseTuple)
@@ -162,6 +162,12 @@ template <typename T>
 #undef M3E_PY_RESOLVE
 	if (!ResolvePythonSymbol("_Py_NoneStruct", _py.noneObject)) {
 		return fail("_Py_NoneStruct");
+	}
+	if (!ResolvePythonSymbol("PyUnicode_Type", _py.unicodeType)) {
+		return fail("PyUnicode_Type");
+	}
+	if (!ResolvePythonSymbol("PyList_Type", _py.listType)) {
+		return fail("PyList_Type");
 	}
 	return true;
 }
@@ -179,7 +185,7 @@ template <typename T>
 #define PyObject_Str _py.PyObject_Str
 #define PyUnicode_AsUTF8 _py.PyUnicode_AsUTF8
 #define PyUnicode_DecodeUTF8 _py.PyUnicode_DecodeUTF8
-#define PyUnicode_Check _py.PyUnicode_Check
+#define PyUnicode_Check(o) (_py.PyObject_IsInstance(o, _py.unicodeType) == 1)
 #define PyUnicode_FromString _py.PyUnicode_FromString
 #define PyUnicode_Join _py.PyUnicode_Join
 #define PyErr_Occurred _py.PyErr_Occurred
@@ -189,7 +195,7 @@ template <typename T>
 #define PyTuple_New _py.PyTuple_New
 #define PyTuple_SetItem _py.PyTuple_SetItem
 #define PyTuple_Pack _py.PyTuple_Pack
-#define PyList_Check _py.PyList_Check
+#define PyList_Check(o) (_py.PyObject_IsInstance(o, _py.listType) == 1)
 #define PyList_Append _py.PyList_Append
 #define PySys_GetObject _py.PySys_GetObject
 #define PyArg_ParseTuple _py.PyArg_ParseTuple
@@ -850,7 +856,7 @@ const QString &PythonRuntime::fileName() const {
 
 #else // !M3E_PYTHON_PLUGIN
 
-bool PythonRuntime::EnsureSdkExtracted(const QString &, QString *) {
+bool PythonRuntime::EnsureSdkExtracted(const QString &) {
 	return false;
 }
 
