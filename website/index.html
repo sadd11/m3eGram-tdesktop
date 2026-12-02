@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400..700&amp;display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded&amp;icon_names=blur_on,check,computer,download,extension,forum,terminal&amp;display=block">
-  <link rel="stylesheet" href="style.css?v=header-blur-1">
-  <script src="site.js?v=wafgram-repo-1" defer></script>
+  <link rel="stylesheet" href="style.css?v=wallpaper-drag-1">
+  <script src="site.js?v=wallpaper-drag-1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -45,11 +45,12 @@
             <img src="assets/wafgram.png" width="40" height="40" alt="">
             <h2 id="preview-title">Message preview</h2>
           </div>
-          <div class="preview-wallpaper">
+          <div class="preview-wallpaper" role="group" aria-label="Preview wallpaper" aria-describedby="wallpaper-help" tabindex="0">
             <canvas class="wallpaper-art" aria-hidden="true"></canvas>
             <div class="bubble incoming"><canvas class="lens" aria-hidden="true"></canvas><span>Are we still on for 7?</span></div>
             <div class="bubble outgoing"><canvas class="lens" aria-hidden="true"></canvas><span>Yep, see you there!</span></div>
           </div>
+          <p class="wallpaper-help" id="wallpaper-help">Drag the wallpaper or use the arrow keys to move it.</p>
           <div class="preview-controls">
             <button class="glass-switch" id="glass-toggle" role="switch" aria-checked="true" type="button">
               <span>Glass bubbles</span>

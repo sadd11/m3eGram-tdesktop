@@ -79,6 +79,8 @@ updateDownloadLinks();
 const wall = demo.querySelector('.preview-wallpaper');
 const wallCanvas = demo.querySelector('.wallpaper-art');
 const lenses = [...demo.querySelectorAll('.lens')];
+const wallpaperShift = { x: 0, y: 0 };
+let wallpaperDrag = null;
 let lensFrame = 0;
 
 function sizeCanvas(canvas, width, height) {
@@ -88,22 +90,24 @@ function sizeCanvas(canvas, width, height) {
   }
 }
 
-function paintWallpaper(ctx, width, height, palette) {
-  const gradient = ctx.createLinearGradient(0, height, width, 0);
+function paintWallpaper(ctx, width, height, palette, density) {
+  const shiftX = wallpaperShift.x * density;
+  const shiftY = wallpaperShift.y * density;
+  const gradient = ctx.createLinearGradient(shiftX, height + shiftY, width + shiftX, shiftY);
   gradient.addColorStop(0, palette.getPropertyValue('--paper-shadow').trim());
   gradient.addColorStop(.55, palette.getPropertyValue('--paper').trim());
   gradient.addColorStop(1, palette.getPropertyValue('--paper-light').trim());
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
-  for (let i = -2; i < 11; i++) {
-    const offset = i * height * .16;
+  for (let i = -8; i < 12; i++) {
+    const offset = i * height * .16 + shiftY;
     ctx.beginPath();
-    ctx.moveTo(-width * .08, height * .31 + offset);
+    ctx.moveTo(-width * .5 + shiftX, height * .31 + offset);
     ctx.bezierCurveTo(
-      width * .22, height * .08 + offset,
-      width * .55, height * .97 + offset,
-      width * 1.09, height * .21 + offset);
+      width * .22 + shiftX, height * .08 + offset,
+      width * .55 + shiftX, height * .97 + offset,
+      width * 1.5 + shiftX, height * .21 + offset);
     ctx.lineWidth = height * (i % 3 === 0 ? .036 : .009);
     ctx.strokeStyle = i % 2 === 0 ? '#ffffff87' : '#263e6856';
     ctx.stroke();
@@ -180,7 +184,7 @@ function requestLensRender() {
       return;
     }
     sizeCanvas(wallCanvas, width, height);
-    paintWallpaper(ctx, width, height, getComputedStyle(demo));
+    paintWallpaper(ctx, width, height, getComputedStyle(demo), density);
     if (demo.dataset.glass === 'on') {
       const pixels = ctx.getImageData(0, 0, width, height).data;
       demo.dataset.rendered = 'true';
@@ -204,5 +208,74 @@ if ('ResizeObserver' in window) {
   }
 }
 
-window.addEventListener('resize', requestLensRender);
+function setWallpaperPosition(x, y) {
+  const limitX = wall.clientWidth * .4;
+  const limitY = wall.clientHeight * .5;
+  const nextX = Math.max(-limitX, Math.min(limitX, x));
+  const nextY = Math.max(-limitY, Math.min(limitY, y));
+  if (nextX !== wallpaperShift.x || nextY !== wallpaperShift.y) {
+    wallpaperShift.x = nextX;
+    wallpaperShift.y = nextY;
+    requestLensRender();
+  }
+}
+
+wall.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || wallpaperDrag) {
+    return;
+  }
+  wall.setPointerCapture(event.pointerId);
+  wallpaperDrag = {
+    id: event.pointerId,
+    anchorX: event.clientX - wallpaperShift.x,
+    anchorY: event.clientY - wallpaperShift.y,
+  };
+  wall.classList.add('is-dragging');
+});
+
+wall.addEventListener('pointermove', event => {
+  if (wallpaperDrag?.id === event.pointerId) {
+    setWallpaperPosition(
+      event.clientX - wallpaperDrag.anchorX,
+      event.clientY - wallpaperDrag.anchorY);
+  }
+});
+
+function stopWallpaperDrag(event) {
+  if (wallpaperDrag?.id === event.pointerId) {
+    wallpaperDrag = null;
+    wall.classList.remove('is-dragging');
+  }
+}
+
+wall.addEventListener('pointerup', stopWallpaperDrag);
+wall.addEventListener('pointercancel', stopWallpaperDrag);
+wall.addEventListener('lostpointercapture', stopWallpaperDrag);
+
+const arrowOffsets = new Map([
+  ['ArrowLeft', [-16, 0]],
+  ['ArrowRight', [16, 0]],
+  ['ArrowUp', [0, -16]],
+  ['ArrowDown', [0, 16]],
+]);
+
+wall.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) {
+    return;
+  }
+  if (event.key === 'Home') {
+    setWallpaperPosition(0, 0);
+  } else if (arrowOffsets.has(event.key)) {
+    const [x, y] = arrowOffsets.get(event.key);
+    setWallpaperPosition(wallpaperShift.x + x, wallpaperShift.y + y);
+  } else {
+    return;
+  }
+  event.preventDefault();
+});
+
+window.addEventListener('resize', () => {
+  setWallpaperPosition(wallpaperShift.x, wallpaperShift.y);
+  requestLensRender();
+});
 requestLensRender();
