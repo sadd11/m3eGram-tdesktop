@@ -175,7 +175,8 @@ struct State {
 		const auto left = (inner->width() - size.width()) / 2;
 		const auto top = (inner->height() - size.height()) / 2;
 		const auto rect = QRect(QPoint(left, top), size);
-		p.drawEllipse(rect);
+		const auto radius = st::expressiveShapeLargeIncreased;
+		p.drawRoundedRect(rect, radius, radius);
 		icon->paintInCenter(p, rect);
 	}, inner->lifetime());
 	return result;
@@ -242,7 +243,6 @@ struct State {
 		rpl::single(QString()),
 		st.box.button);
 	const auto raw = result.data();
-	raw->setTextTransform(Ui::RoundButtonTextTransform::ToUpper);
 
 	const auto label = Ui::CreateChild<Ui::FlatLabel>(
 		raw,

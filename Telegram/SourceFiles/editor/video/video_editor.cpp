@@ -66,7 +66,7 @@ private:
 void ControlsBar::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	auto hq = PainterHighQualityEnabler(p);
-	const auto radius = std::min(width(), height()) / 2.;
+	const auto radius = st::expressiveShapeExtraLarge;
 	p.setPen(Qt::NoPen);
 	p.setBrush(st::roundedBg);
 	p.drawRoundedRect(rect(), radius, radius);
@@ -104,13 +104,13 @@ public:
 	BarTextButton(
 		not_null<Ui::RpWidget*> parent,
 		const QString &text,
-		const style::color &fg);
+		bool primary);
 
 private:
 	void paintEvent(QPaintEvent *e) override;
 	[[nodiscard]] QImage prepareRippleMask() const override;
 
-	const style::color &_fg;
+	const bool _primary;
 	const QString _text;
 
 };
@@ -118,9 +118,9 @@ private:
 BarTextButton::BarTextButton(
 	not_null<Ui::RpWidget*> parent,
 	const QString &text,
-	const style::color &fg)
+	bool primary)
 : RippleButton(parent, st::photoEditorRotateButton.ripple)
-, _fg(fg)
+, _primary(primary)
 , _text(text) {
 	const auto &padding = st::photoEditorTextButtonPadding;
 	resize(
@@ -131,20 +131,25 @@ BarTextButton::BarTextButton(
 }
 
 QImage BarTextButton::prepareRippleMask() const {
-	return Ui::RippleAnimation::RoundRectMask(size(), height() / 2);
+	return Ui::RippleAnimation::RoundRectMask(size(), st::expressiveShapeLargeIncreased);
 }
 
 void BarTextButton::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	auto hq = PainterHighQualityEnabler(p);
-	if (isOver() || isDown()) {
-		const auto radius = height() / 2.;
+	const auto engaged = isOver() || isDown();
+	if (_primary || engaged) {
+		const auto radius = st::expressiveShapeLargeIncreased;
 		p.setPen(Qt::NoPen);
-		p.setBrush(st::photoEditorEdgeButtonBg);
+		p.setBrush(_primary
+			? (engaged ? st::activeButtonBgOver : st::activeButtonBg)
+			: st::photoEditorEdgeButtonBg);
 		p.drawRoundedRect(rect(), radius, radius);
 	}
 	paintRipple(p, 0, 0);
-	p.setPen(_fg);
+	p.setPen(_primary
+		? (engaged ? st::activeButtonFgOver : st::activeButtonFg)
+		: st::mediaviewCaptionFg);
 	p.setFont(st::photoEditorButtonStyle.font);
 	p.drawText(rect(), Qt::AlignCenter, _text);
 }
@@ -370,7 +375,7 @@ void VideoEditor::setupControls() {
 	_cancelButton = base::make_unique_q<BarTextButton>(
 		bar,
 		tr::lng_cancel(tr::now),
-		st::mediaviewCaptionFg);
+		false);
 	_rotate = base::make_unique_q<Ui::IconButton>(
 		bar,
 		st::photoEditorRotateButton);
@@ -389,7 +394,7 @@ void VideoEditor::setupControls() {
 		(_data.editor.confirm.isEmpty()
 			? tr::lng_box_done(tr::now)
 			: _data.editor.confirm),
-		st::mediaviewTextLinkFg);
+		true);
 
 	if (!_data.hint.isEmpty()) {
 		_hint = base::make_unique_q<Ui::FlatLabel>(
