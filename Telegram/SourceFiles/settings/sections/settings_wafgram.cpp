@@ -594,6 +594,7 @@ const auto kGeneral = BuildHelper({
 			PrivacySecurityId(), st::menuIconLock);
 		AddPageLink(card, ctx, tr::lng_settings_advanced(),
 			AdvancedId(), st::menuIconSettings);
+		SetupLanguageButton(&ctx.controller->window(), card);
 	});
 	builder.addSkip();
 });

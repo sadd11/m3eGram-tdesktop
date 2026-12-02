@@ -36,10 +36,8 @@ nav a:hover { background: #eee5fa; }
 .source-link { background: var(--primary-container); color: #3d1b87; }
 .source-link:hover { background: #ddcbff; }
 .hero { display: grid; grid-template-columns: .93fr 1.07fr; gap: 1rem; margin-top: 2rem; }
-.hero-copy { padding: clamp(1.75rem, 4vw, 4.1rem); background: #f0e7ff; border-radius: 2.5rem 1.05rem 1.05rem 2.5rem; }
-.product-type { display: inline-block; padding: .55rem .85rem; border-radius: 2rem; color: #442581; background: #e5d5ff; font-size: .9rem; font-weight: 720; }
-h1 { margin: 1.6rem 0 1.15rem; font-weight: 920; font-size: clamp(3rem, 6.3vw, 6.1rem); line-height: .94; letter-spacing: -.075em; }
-h1 em { color: var(--primary); font-style: normal; }
+.hero-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(1.75rem, 4vw, 4.1rem); background: #f0e7ff; border-radius: 2.5rem 1.05rem 1.05rem 2.5rem; }
+h1 { margin-bottom: 1rem; font-weight: 920; font-size: clamp(3rem, 6.3vw, 6.1rem); line-height: .94; letter-spacing: -.075em; }
 .hero-copy p, .download-copy p { color: var(--muted); font-size: clamp(1.05rem, 1.65vw, 1.24rem); line-height: 1.55; max-width: 29rem; }
 .button {
   display: inline-flex;
@@ -85,12 +83,8 @@ h1 em { color: var(--primary); font-style: normal; }
   inset: -37% -24% -49%;
   transform: rotate(-25deg);
   background: radial-gradient(ellipse at 43% 42%, var(--wash) 0 27%, transparent 27.4%),
-    radial-gradient(ellipse at 37% 43%, transparent 0 39%, #ffffff57 39.5% 39.9%, transparent 40.5% 48%, #ffffff44 48.5% 48.8%, transparent 49.3%),
     radial-gradient(ellipse at 75% 66%, var(--shade) 0, transparent 43%);
 }
-.spark { position: absolute; color: #fff4ff; line-height: 1; pointer-events: none; }
-.spark.first { top: 10%; left: 9%; font-size: clamp(2.75rem, 5vw, 5rem); transform: rotate(13deg); }
-.spark.second { right: 7%; bottom: 10%; font-size: clamp(2rem, 4vw, 3.5rem); transform: rotate(-11deg); }
 .mock { width: min(100%, 25rem); border: 1px solid #ffffff4c; border-radius: 1.75rem; overflow: hidden; transform: rotate(-4deg); background: var(--chat); color: #fff5ff; box-shadow: 0 1.5rem 3.75rem #24113b50; transition: background-color .35s; }
 .mock-head { display: flex; align-items: center; gap: .7rem; padding: .95rem 1.05rem; }
 .mock-head strong, .mock-head small { display: block; }
@@ -202,6 +196,7 @@ h2 { font-size: clamp(2.1rem, 4.4vw, 3.8rem); line-height: 1.01; font-weight: 89
 }
 @media (max-width: 22rem) {
   .platform-action { display: none; }
+  .glass-switch { font-size: .86rem; }
   .mock-controls { padding-inline: .35rem; }
 }
 @media (prefers-reduced-motion: reduce) {

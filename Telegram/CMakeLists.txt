@@ -2692,6 +2692,7 @@ PRIVATE
     winrc/Telegram.manifest
     langs/lang.strings
     langs/cloud_lang.strings
+    langs/wafgram_ru.strings
     numbers.txt
 )
 

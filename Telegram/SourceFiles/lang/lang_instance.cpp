@@ -215,6 +215,27 @@ void ParseKeyValue(
 	}
 }
 
+const std::map<ushort, QString> &BundledWafGramRussian() {
+	static const auto translations = [] {
+		auto result = std::map<ushort, QString>();
+		const auto path = u":/gui/lang/wafgram_ru.strings"_q;
+		const auto content = FileParser::ReadFile(path, path);
+		const auto parser = FileParser(content, [&](QLatin1String key, const QByteArray &value) {
+			ParseKeyValue(
+				QByteArray(key.data(), key.size()),
+				value,
+				[&](ushort index, QString &&text) {
+					result.emplace(index, std::move(text));
+				});
+		});
+		if (!parser.errors().isEmpty()) {
+			LOG(("Lang Error: Bundled WafGram translation: %1").arg(parser.errors()));
+		}
+		return result;
+	}();
+	return translations;
+}
+
 } // namespace
 
 QString CloudLangPackName() {
@@ -718,6 +739,21 @@ std::map<ushort, QString> Instance::ParseStrings(
 		});
 	}
 	return result;
+}
+
+QString Instance::getValue(ushort key) const {
+	Expects(key < _values.size());
+
+	if ((_id == u"ru"_q || _pluralId == u"ru"_q)
+		&& !_nonDefaultSet[key]
+		&& (!_base || !_base->_nonDefaultSet[key])) {
+		const auto &translations = BundledWafGramRussian();
+		const auto i = translations.find(key);
+		if (i != translations.end()) {
+			return i->second;
+		}
+	}
+	return _values[key];
 }
 
 QString Instance::getNonDefaultValue(const QByteArray &key) const {
