@@ -137,11 +137,17 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
   line-height: 1.25rem;
   font-weight: 700;
   letter-spacing: .00625rem;
-  transition: background-color var(--fast-effects), border-radius var(--fast-spatial);
+  transition: background-color var(--fast-effects);
 }
-.button.primary { min-height: 3.5rem; padding-inline: 1.5rem; color: var(--on-primary); background: var(--primary); }
+.button.primary {
+  min-height: 3.5rem;
+  padding-inline: 1.5rem;
+  color: var(--on-primary);
+  background: var(--primary);
+  -webkit-tap-highlight-color: transparent;
+}
 .button.primary:hover { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
-.button.primary:active { border-radius: var(--radius-large); }
+.button.primary:active { background: color-mix(in srgb, var(--primary), var(--on-primary) 12%); }
 .button.quiet:hover { background: color-mix(in srgb, var(--primary-container), var(--on-primary-container) 8%); }
 
 .stage {
