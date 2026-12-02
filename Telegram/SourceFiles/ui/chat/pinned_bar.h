@@ -26,7 +26,8 @@ public:
 	PinnedBar(
 		not_null<QWidget*> parent,
 		Fn<bool()> customEmojiPaused,
-		rpl::producer<> customEmojiPausedChanges);
+		rpl::producer<> customEmojiPausedChanges,
+		rpl::producer<int> blurStrength);
 	~PinnedBar();
 
 	void show();

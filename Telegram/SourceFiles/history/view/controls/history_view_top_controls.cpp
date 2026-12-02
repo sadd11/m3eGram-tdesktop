@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_top_controls.h"
 
+#include "core/core_settings.h"
+
 #include "apiwrap.h"
 #include "base/binary_guard.h"
 #include "base/call_delayed.h"
@@ -382,7 +384,8 @@ void TopControls::invalidateBackdrops() {
 void TopControls::setupRootView() {
 	_repliesRootView = std::make_unique<Ui::PinnedBar>(_topBars.get(), [=] {
 		return _controller->isGifPausedAtLeastFor(Window::GifPauseReason::Any);
-	}, _controller->gifPauseLevelChanged());
+	}, _controller->gifPauseLevelChanged(),
+		Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Pinned));
 	if (_backdropFactory) {
 		_repliesRootView->setBackdropFactory([=](not_null<QWidget*> panel) {
 			return _backdropFactory(panel);
@@ -853,7 +856,8 @@ void TopControls::checkPinnedBarState() {
 	_pinnedBar = std::make_unique<Ui::PinnedBar>(_topBars.get(), [=] {
 		return _controller->isGifPausedAtLeastFor(
 			Window::GifPauseReason::Any);
-	}, _controller->gifPauseLevelChanged());
+	}, _controller->gifPauseLevelChanged(),
+		Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Pinned));
 	if (_backdropFactory) {
 		_pinnedBar->setBackdropFactory([=](not_null<QWidget*> panel) {
 			return _backdropFactory(panel);

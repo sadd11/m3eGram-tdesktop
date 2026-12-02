@@ -9979,7 +9979,8 @@ void HistoryWidget::checkPinnedBarState() {
 	_pinnedBar = std::make_unique<Ui::PinnedBar>(_topBars.get(), [=] {
 		return controller()->isGifPausedAtLeastFor(
 			Window::GifPauseReason::Any);
-	}, controller()->gifPauseLevelChanged());
+	}, controller()->gifPauseLevelChanged(),
+		Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Pinned));
 	// WafGram: frosted backdrop of the list under the pinned bar.
 	_pinnedBar->setBackdropFactory([=](not_null<QWidget*> panel) {
 		return capturePanelBackdrop(

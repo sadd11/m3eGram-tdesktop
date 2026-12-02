@@ -7,8 +7,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "ui/chat/pinned_bar.h"
 
-#include "core/core_settings.h"
-
 #include "ui/chat/message_bar.h"
 #include "ui/effects/spoiler_mess.h"
 #include "ui/painter.h"
@@ -28,9 +26,10 @@ constexpr auto kPanelBackdropTintAlpha = 185;
 PinnedBar::PinnedBar(
 	not_null<QWidget*> parent,
 	Fn<bool()> customEmojiPaused,
-	rpl::producer<> customEmojiPausedChanges)
+	rpl::producer<> customEmojiPausedChanges,
+		rpl::producer<int> blurStrength)
 : _wrap(parent, object_ptr<RpWidget>(parent))
-, _backdrop(Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Pinned))
+, _backdrop(std::move(blurStrength))
 , _shadow(std::make_unique<PlainShadow>(_wrap.parentWidget()))
 , _customEmojiPaused(std::move(customEmojiPaused)) {
 	_wrap.hide(anim::type::instant);
