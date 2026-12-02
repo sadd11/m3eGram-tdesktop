@@ -1727,6 +1727,19 @@ void ComposeControls::move(int x, int y) {
 	}
 }
 
+void ComposeControls::setBackdropFactory(
+		Fn<QImage(not_null<QWidget*>)> factory) {
+	_backdrop.setCapture(_wrap.get(), [=, factory = std::move(factory)] {
+		return factory(_wrap.get());
+	});
+	_wrap->update();
+}
+
+void ComposeControls::invalidateBackdrop() {
+	_backdrop.invalidate();
+	_wrap->update();
+}
+
 void ComposeControls::resizeToWidth(int width) {
 	_wrap->resizeToWidth(width);
 	if (_writeRestricted) {
@@ -2926,7 +2939,7 @@ void ComposeControls::init() {
 	_wrap->paintRequest(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = QPainter(_wrap.get());
-		paintBackground(p, _wrap->rect(), clip);
+		paintBackground(p, _wrap->rect(), clip, &_backdrop);
 	}, _wrap->lifetime());
 
 
@@ -5775,17 +5788,21 @@ void ComposeControls::updateAttachBotsMenu() {
 	}, _attachBotsMenu->lifetime());
 }
 
-void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
+void ComposeControls::paintBackground(
+		QPainter &p,
+		QRect full,
+		QRect clip,
+		Ui::PanelBackdrop *backdrop) {
 	// m3eGram: translucent over the frosted compose backdrop.
 	auto bg = _st.bg->c;
 	bg.setAlpha(kComposeAreaBgAlpha);
+	const auto hasBackdrop = backdrop && backdrop->ensureStarted();
 	if (_backgroundRect) {
 		auto hq = PainterHighQualityEnabler(p);
-		p.setBrush(bg);
-		p.setPen(Qt::NoPen);
+		auto path = QPainterPath();
 		const auto r = _st.radius;
 		if (_commentsShown && !_commentsShown->isHidden()) {
-			p.drawRoundedRect(_commentsShown->geometry(), r, r);
+			path.addRoundedRect(_commentsShown->geometry(), r, r);
 			full.setLeft(full.left()
 				+ _commentsShown->width()
 				+ _st.commentsSkip);
@@ -5795,8 +5812,18 @@ void ComposeControls::paintBackground(QPainter &p, QRect full, QRect clip) {
 				- _starsReaction->width()
 				- _st.starsSkip);
 		}
-		p.drawRoundedRect(full, _st.radius, _st.radius);
+		path.addRoundedRect(full, r, r);
+		if (hasBackdrop) {
+			p.save();
+			p.setClipPath(path, Qt::IntersectClip);
+			backdrop->paint(p);
+			p.restore();
+		}
+		p.fillPath(path, bg);
 	} else {
+		if (hasBackdrop) {
+			backdrop->paint(p);
+		}
 		p.fillRect(clip, bg);
 	}
 }

@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/round_rect.h"
 #include "ui/rp_widget.h"
 #include "ui/effects/animations.h"
+#include "ui/effects/panel_backdrop.h"
 #include "ui/widgets/fields/input_field.h"
 
 class History;
@@ -188,6 +189,8 @@ public:
 	void finishAnimating();
 
 	void move(int x, int y);
+	void setBackdropFactory(Fn<QImage(not_null<QWidget*>)> factory);
+	void invalidateBackdrop();
 	void resizeToWidth(int width);
 	void setAutocompleteBoundingRect(QRect rect);
 	[[nodiscard]] rpl::producer<int> height() const;
@@ -417,7 +420,11 @@ private:
 	bool updateReplaceMediaButton();
 	void startMediaReplace();
 	void updateOuterGeometry(QRect rect);
-	void paintBackground(QPainter &p, QRect full, QRect clip);
+	void paintBackground(
+		QPainter &p,
+		QRect full,
+		QRect clip,
+		Ui::PanelBackdrop *backdrop = nullptr);
 
 	[[nodiscard]] auto baseSendButtonType() const;
 	[[nodiscard]] auto computeSendButtonType() const;
@@ -556,6 +563,7 @@ private:
 	Mode _mode = Mode::Normal;
 
 	const std::unique_ptr<Ui::RpWidget> _wrap;
+	Ui::PanelBackdrop _backdrop;
 	std::unique_ptr<Ui::RpWidget> _writeRestricted;
 	rpl::event_stream<FullReplyTo> _jumpToItemRequests;
 

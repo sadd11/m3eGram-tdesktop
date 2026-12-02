@@ -340,6 +340,37 @@ QPixmap SectionWidget::grabForShowAnimation(
 	return Ui::GrabWidget(this);
 }
 
+QImage SectionWidget::CaptureBackground(
+		not_null<Window::SessionController*> controller,
+		not_null<Ui::ChatTheme*> theme,
+		int width,
+		QRect area) {
+	if (area.isEmpty()) {
+		return {};
+	}
+	const auto ratio = style::DevicePixelRatio();
+	auto image = QImage(
+		area.size() * ratio,
+		QImage::Format_ARGB32_Premultiplied);
+	if (image.isNull()) {
+		return {};
+	}
+	image.setDevicePixelRatio(ratio);
+	image.fill(st::windowBg->c);
+	const auto content = controller->content();
+	const auto fromY = content->backgroundFromY();
+	auto p = QPainter(&image);
+	p.translate(-area.x(), fromY - area.y());
+	PaintBackground(
+		p,
+		theme,
+		QSize(width, content->height()),
+		area.translated(0, -fromY),
+		controller->isGifPausedAtLeastFor(GifPauseReason::Any));
+	p.end();
+	return image;
+}
+
 void SectionWidget::PaintBackground(
 		not_null<Window::SessionController*> controller,
 		not_null<Ui::ChatTheme*> theme,

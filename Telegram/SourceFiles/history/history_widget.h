@@ -372,6 +372,7 @@ private:
 	// m3eGram: renders the chat wallpaper and the message list pixels under
 	// a panel rect (in widget coordinates) for the frosted panel backdrops.
 	[[nodiscard]] QImage capturePanelBackdrop(QRect rect);
+	void invalidatePanelBackdrops();
 
 	using TabbedPanel = ChatHelpers::TabbedPanel;
 	using TabbedSelector = ChatHelpers::TabbedSelector;
@@ -864,7 +865,6 @@ private:
 	int _sponsoredMessageBarHeight = 0;
 
 	bool _preserveScrollTop = false;
-	bool _repaintFieldScheduled = false;
 	bool _sentFromScheduledTip = false;
 
 	mtpRequestId _saveEditMsgRequestId = 0;

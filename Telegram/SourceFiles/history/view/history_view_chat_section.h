@@ -513,6 +513,7 @@ private:
 
 	void validateSubsectionTabs() override;
 	void updateSubsectionTabsGeometry();
+	[[nodiscard]] QImage capturePanelBackdrop(not_null<QWidget*> panel);
 	void setupEmptyPainter();
 	void refreshAboutView(bool force = false);
 	void checkSuggestToGigagroup();

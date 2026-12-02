@@ -94,6 +94,7 @@ TopControls::TopControls(
 , _showAtStart(std::move(descriptor.showAtStart))
 , _showAtPosition(std::move(descriptor.showAtPosition))
 , _preparePinnedClickContext(std::move(descriptor.preparePinnedClickContext))
+, _backdropFactory(std::move(descriptor.backdropFactory))
 , _wrap(std::make_unique<Ui::RpWidget>(_parent))
 , _topBars(std::make_unique<Ui::RpWidget>(_wrap.get())) {
 	_topBars->show();
@@ -367,10 +368,26 @@ rpl::producer<int> TopControls::heightValue() const {
 	return _height.value();
 }
 
+void TopControls::invalidateBackdrops() {
+	for (const auto bar : {
+			_pinnedBar.get(),
+			_hidingPinnedBar.get(),
+			_repliesRootView.get() }) {
+		if (bar) {
+			bar->invalidateBackdrop();
+		}
+	}
+}
+
 void TopControls::setupRootView() {
 	_repliesRootView = std::make_unique<Ui::PinnedBar>(_topBars.get(), [=] {
 		return _controller->isGifPausedAtLeastFor(Window::GifPauseReason::Any);
 	}, _controller->gifPauseLevelChanged());
+	if (_backdropFactory) {
+		_repliesRootView->setBackdropFactory([=](not_null<QWidget*> panel) {
+			return _backdropFactory(panel);
+		});
+	}
 	_repliesRootView->setContent(rpl::combine(
 		RootViewContent(
 			_history,
@@ -837,6 +854,11 @@ void TopControls::checkPinnedBarState() {
 		return _controller->isGifPausedAtLeastFor(
 			Window::GifPauseReason::Any);
 	}, _controller->gifPauseLevelChanged());
+	if (_backdropFactory) {
+		_pinnedBar->setBackdropFactory([=](not_null<QWidget*> panel) {
+			return _backdropFactory(panel);
+		});
+	}
 	auto pinnedRefreshed = Info::Profile::SharedMediaCountValue(
 		_history->peer,
 		topicRootId,

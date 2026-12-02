@@ -257,6 +257,11 @@ public:
 		return false;
 	}
 
+	[[nodiscard]] static QImage CaptureBackground(
+		not_null<SessionController*> controller,
+		not_null<Ui::ChatTheme*> theme,
+		int width,
+		QRect area);
 	static void PaintBackground(
 		not_null<SessionController*> controller,
 		not_null<Ui::ChatTheme*> theme,

@@ -685,6 +685,7 @@ rpl::producer<> SubsectionTabs::removeRequests() const {
 void SubsectionTabs::extractToParent(not_null<Ui::RpWidget*> parent) {
 	Expects((_horizontal || _vertical || _bottom) && _shadow);
 
+	setBackdropFactory(nullptr);
 	const auto widget = activeWidget();
 	widget->hide();
 	widget->setParent(parent);

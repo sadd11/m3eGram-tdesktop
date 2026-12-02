@@ -32,6 +32,7 @@ public:
 
 private:
 	std::optional<Ui::LayerBackdrop> _backdrop;
+	rpl::lifetime _geometryLifetime;
 	Fn<QImage()> _capture;
 	RpWidget *_owner = nullptr;
 	RpWidget *_createdFor = nullptr;

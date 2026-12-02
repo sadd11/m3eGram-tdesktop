@@ -41,6 +41,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_message_serializer.h"
 #include "iv/iv_rich_page.h"
 #include "ui/chat/choose_theme_controller.h"
+#include "ui/chat/chat_theme.h"
 #include "ui/chat/pinned_bar.h"
 #include "ui/chat/chat_style.h"
 #include "ui/controls/swipe_handler.h"
@@ -84,6 +85,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/event_filter.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "core/application.h"
+#include "core/core_settings.h"
 #include "core/shortcuts.h"
 #include "core/click_handler_types.h"
 #include "core/mime_type.h"
@@ -472,12 +474,29 @@ ChatWidget::ChatWidget(
 		_scroll->updateBars();
 	}, _scroll->lifetime());
 
-	Window::ChatThemeValueFromPeer(
+	_composeControls->setBackdropFactory([=](not_null<QWidget*> panel) {
+		return capturePanelBackdrop(panel);
+	});
+	auto backgroundChanges = Window::ChatThemeValueFromPeer(
 		controller,
 		_peer
-	) | rpl::on_next([=](std::shared_ptr<Ui::ChatTheme> &&theme) {
+	) | rpl::map([=](std::shared_ptr<Ui::ChatTheme> &&theme) {
 		_theme = std::move(theme);
 		controller->setChatStyleTheme(_theme);
+		return rpl::single(rpl::empty) | rpl::then(
+			_theme->repaintBackgroundRequests());
+	}) | rpl::flatten_latest();
+	rpl::merge(
+		std::move(backgroundChanges),
+		Core::liveBackgroundChanges().events()
+	) | rpl::on_next([=] {
+		_composeControls->invalidateBackdrop();
+		if (_topControls) {
+			_topControls->invalidateBackdrops();
+		}
+		if (_subsectionTabs) {
+			_subsectionTabs->invalidateBackdrop();
+		}
 	}, lifetime());
 
 	setupRoot();
@@ -572,6 +591,9 @@ ChatWidget::ChatWidget(
 			},
 			.preparePinnedClickContext = [=](FullMsgId itemId) {
 				return _inner->prepareClickHandlerContext(itemId);
+			},
+			.backdropFactory = [=](not_null<QWidget*> panel) {
+				return capturePanelBackdrop(panel);
 			},
 		});
 	_scroll->move(0, _topBar->height());
@@ -2936,6 +2958,9 @@ void ChatWidget::validateSubsectionTabs() {
 			this,
 			thread);
 	}
+	_subsectionTabs->setBackdropFactory([=](not_null<QWidget*> panel) {
+		return capturePanelBackdrop(panel);
+	});
 	_subsectionTabs->removeRequests() | rpl::on_next([=] {
 		_subsectionTabsLifetime.destroy();
 		_subsectionTabs = nullptr;
@@ -4629,6 +4654,16 @@ void ChatWidget::updateSubsectionTabsGeometry() {
 
 bool ChatWidget::contentOverlapped(const QRect &globalRect) {
 	return _composeControls->overlaps(globalRect);
+}
+
+QImage ChatWidget::capturePanelBackdrop(not_null<QWidget*> panel) {
+	return _theme
+		? CaptureBackground(
+			controller(),
+			_theme.get(),
+			width(),
+			QRect(panel->mapTo(this, QPoint()), panel->size()))
+		: QImage();
 }
 
 void ChatWidget::paintEvent(QPaintEvent *e) {

@@ -22,6 +22,7 @@ namespace Ui {
 namespace {
 
 constexpr auto kCacheBackgroundFastTimeout = crl::time(200);
+constexpr auto kCachePanelTimeout = crl::time(50);
 constexpr auto kCacheBackgroundFullTimeout = crl::time(1000);
 constexpr auto kFadeBackgroundDuration = crl::time(200);
 
@@ -210,10 +211,12 @@ bool CapturingUnderLayer() {
 LayerBackdrop::LayerBackdrop(
 	not_null<RpWidget*> owner,
 	Fn<QImage()> capture,
-	Fn<int(bool night)> overlayAlpha)
+	Fn<int(bool night)> overlayAlpha,
+	Mode mode)
 : _owner(owner)
 , _capture(std::move(capture))
 , _overlayAlpha(std::move(overlayAlpha))
+, _mode(mode)
 , _timer([=] { checkCache(); }) {
 	_owner->sizeValue(
 	) | rpl::on_next([=] {
@@ -301,7 +304,9 @@ void LayerBackdrop::checkStale() {
 		_timer.cancel();
 	} else if (!_caching && !_timer.isActive()) {
 		_lastAreaChangeTime = crl::now();
-		_timer.callOnce(kCacheBackgroundFastTimeout);
+		_timer.callOnce((_mode == Mode::Panel)
+			? kCachePanelTimeout
+			: kCacheBackgroundFastTimeout);
 	}
 }
 
@@ -310,7 +315,8 @@ void LayerBackdrop::checkCache() {
 		return;
 	}
 	const auto now = crl::now();
-	if (now - _lastAreaChangeTime < kCacheBackgroundFullTimeout
+	if (_mode == Mode::Layer
+		&& now - _lastAreaChangeTime < kCacheBackgroundFullTimeout
 		&& QGuiApplication::mouseButtons() != 0) {
 		_timer.callOnce(kCacheBackgroundFastTimeout);
 		return;
@@ -344,6 +350,19 @@ void LayerBackdrop::ready(QImage image, bool night, int generation) {
 	_caching = false;
 
 	const auto required = _owner->size() * style::DevicePixelRatio();
+	if (_mode == Mode::Panel) {
+		if (image.size() == required && night == IsNightMode()) {
+			_image = std::move(image);
+			_night = night;
+			_readyGeneration = generation;
+			_owner->update();
+			checkStale();
+			_changes.fire({});
+		} else {
+			checkStale();
+		}
+		return;
+	}
 	if (image.size() == required
 		&& night == IsNightMode()
 		&& generation == _generation) {

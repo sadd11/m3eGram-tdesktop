@@ -17,18 +17,25 @@ void PanelBackdrop::setCapture(not_null<RpWidget*> owner, Fn<QImage()> capture) 
 		// is baked into LayerBackdrop - recreate it if the owner changed
 		// (e.g. the subsection tabs widget is rebuilt on a mode switch).
 		if (!_backdrop || _createdFor != owner) {
+			_geometryLifetime.destroy();
 			_backdrop.emplace(
 				owner,
 				[=] {
 					return _capture ? _capture() : QImage();
 				},
-				[](bool) { return 0; });
+				[](bool) { return 0; },
+				LayerBackdrop::Mode::Panel);
 			_createdFor = owner;
+			owner->geometryValue() | rpl::on_next([=] {
+				invalidate();
+			}, _geometryLifetime);
 		} else {
 			_backdrop->invalidate();
 		}
 	} else {
+		_geometryLifetime.destroy();
 		_backdrop.reset();
+		_createdFor = nullptr;
 	}
 }
 
@@ -78,6 +85,7 @@ void PanelBackdropWidget::setContentPainter(ContentPainter painter) {
 
 void PanelBackdropWidget::invalidate() {
 	_backdrop.invalidate();
+	update();
 }
 
 void PanelBackdropWidget::paintEvent(QPaintEvent *e) {
@@ -97,8 +105,8 @@ void PanelBackdropWidget::paintEvent(QPaintEvent *e) {
 		// The content painter works in parent widget coordinates, matching
 		// the old parent paintEvent painting of this area.
 		const auto offset = mapTo(parentWidget(), QPoint());
-		p.translate(offset);
-		_contentPainter(p, QRect(offset, size()));
+		p.translate(-offset);
+		_contentPainter(p, e->rect().translated(offset));
 	}
 }
 

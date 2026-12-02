@@ -64,6 +64,7 @@ struct TopControlsDescriptor {
 	Fn<void()> showAtStart;
 	Fn<void(Data::MessagePosition)> showAtPosition;
 	Fn<ClickHandlerContext(FullMsgId)> preparePinnedClickContext;
+	Fn<QImage(not_null<QWidget*>)> backdropFactory;
 };
 
 class TopControls final {
@@ -86,6 +87,7 @@ public:
 	void setRepliesRootVisible(bool shown);
 	void repliesRootDestroyed();
 	void updatePinnedViewer();
+	void invalidateBackdrops();
 	void checkLastPinnedClickedIdReset(int wasScrollTop, int nowScrollTop);
 	void addTranslatedItems(not_null<TranslateTracker*> tracker);
 
@@ -135,6 +137,7 @@ private:
 	Fn<void()> _showAtStart;
 	Fn<void(Data::MessagePosition)> _showAtPosition;
 	Fn<ClickHandlerContext(FullMsgId)> _preparePinnedClickContext;
+	Fn<QImage(not_null<QWidget*>)> _backdropFactory;
 
 	const std::unique_ptr<Ui::RpWidget> _wrap;
 	const std::unique_ptr<Ui::RpWidget> _topBars;

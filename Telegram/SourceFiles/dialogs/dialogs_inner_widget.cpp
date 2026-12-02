@@ -892,6 +892,7 @@ void InnerWidget::changeOpenedForum(Data::Forum *forum) {
 		session().data().forumIcons().scheduleUserpicsReset(_openedForum);
 	}
 	_openedForum = forum;
+	setAttribute(Qt::WA_OpaquePaintEvent, !forum);
 	_st = forum ? &st::forumTopicRow : &st::defaultDialogRow;
 	refreshShownList();
 	if (!forum && _openedCommunity) {
@@ -2045,6 +2046,9 @@ void InnerWidget::paintPeerSearchResult(
 }
 
 QBrush InnerWidget::currentBg() const {
+	if (_openedForum && _aboveIndex < 0) {
+		return QBrush(Qt::NoBrush);
+	}
 	return anim::brush(
 		st::dialogsBg,
 		st::dialogsBgOver,

@@ -40,6 +40,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "ui/effects/ripple_animation.h"
+#include "ui/effects/panel_backdrop.h"
+#include "ui/chat/chat_theme.h"
 #include "ui/chat/requests_bar.h"
 #include "ui/chat/group_call_bar.h"
 #include "ui/chat/more_chats_bar.h"
@@ -563,16 +565,19 @@ Widget::Widget(
 	setupScrollUpButton();
 	setupTouchChatPreview();
 
-	const auto overscrollBg = [=] {
-		return anim::color(
-			st::dialogsBg,
-			st::dialogsBgOver,
-			_childListShown.current());
-	};
-	_scroll->setOverscrollBg(overscrollBg());
+	updateOverscrollBackground();
 	style::PaletteChanged(
 	) | rpl::on_next([=] {
-		_scroll->setOverscrollBg(overscrollBg());
+		updateOverscrollBackground();
+	}, lifetime());
+	rpl::merge(
+		controller->defaultChatTheme()->repaintBackgroundRequests(),
+		Core::liveBackgroundChanges().events()
+	) | rpl::on_next([=] {
+		if (_forumBackdrop) {
+			_forumBackdrop->invalidate();
+			update();
+		}
 	}, lifetime());
 
 	if (_layout != Layout::Child) {
@@ -607,7 +612,7 @@ Widget::Widget(
 
 		_childListShown.changes(
 		) | rpl::on_next([=] {
-			_scroll->setOverscrollBg(overscrollBg());
+			updateOverscrollBackground();
 			updateControlsGeometry();
 		}, lifetime());
 
@@ -2228,6 +2233,17 @@ void Widget::changeOpenedForum(Data::Forum *forum, anim::type animated) {
 		cancelSearch({ .forceFullCancel = true });
 		closeChildList(anim::type::instant);
 		_openedForum = forum;
+		_forumBackdrop = forum ? std::make_unique<Ui::PanelBackdrop>() : nullptr;
+		if (_forumBackdrop) {
+			_forumBackdrop->setCapture(this, [=] {
+				return Window::SectionWidget::CaptureBackground(
+					controller(),
+					controller()->defaultChatTheme().get(),
+					width(),
+					rect());
+			});
+		}
+		updateOverscrollBackground();
 		_searchState.tab = forum
 			? ChatSearchTab::ThisPeer
 			: ChatSearchTab::MyMessages;
@@ -4791,6 +4807,15 @@ bool Widget::redirectImeToSearch() const {
 	return redirectToSearchPossible();
 }
 
+void Widget::updateOverscrollBackground() {
+	_scroll->setOverscrollBg(_openedForum
+		? QColor(Qt::transparent)
+		: anim::color(
+			st::dialogsBg,
+			st::dialogsBgOver,
+			_childListShown.current()));
+}
+
 void Widget::paintEvent(QPaintEvent *e) {
 	if (controller()->contentOverlapped(this, e)) {
 		return;
@@ -4809,12 +4834,22 @@ void Widget::paintEvent(QPaintEvent *e) {
 		st::dialogsBg,
 		st::dialogsBgOver,
 		_childListShown.current());
+	if (_forumBackdrop) {
+		if (_forumBackdrop->ensureStarted()) {
+			_forumBackdrop->paint(p);
+			auto tint = st::dialogsBg->c;
+			tint.setAlpha(175);
+			p.fillRect(r, tint);
+		} else {
+			p.fillRect(r, bg);
+		}
+	}
 	// m3eGram: translucent over the live (blurred) window backdrop.
-	if (Core::LiveBackgroundEnabled()) {
+	if (!_forumBackdrop && Core::LiveBackgroundEnabled()) {
 		p.setOpacity(0.72);
 	}
 	auto above = QRect(0, 0, width(), _scroll->y());
-	if (above.intersects(r)) {
+	if (!_forumBackdrop && above.intersects(r)) {
 		p.fillRect(above.intersected(r), bg);
 	}
 
@@ -4840,7 +4875,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 	}
 
 	auto below = QRect(0, belowTop, width(), height() - belowTop);
-	if (below.intersects(r)) {
+	if (!_forumBackdrop && below.intersects(r)) {
 		p.fillRect(below.intersected(r), bg);
 	}
 }

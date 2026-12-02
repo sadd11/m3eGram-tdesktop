@@ -27,10 +27,16 @@ class RpWidget;
 
 class LayerBackdrop final : public base::has_weak_ptr {
 public:
+	enum class Mode {
+		Layer,
+		Panel,
+	};
+
 	LayerBackdrop(
 		not_null<RpWidget*> owner,
 		Fn<QImage()> capture,
-		Fn<int(bool night)> overlayAlpha);
+		Fn<int(bool night)> overlayAlpha,
+		Mode mode = Mode::Layer);
 
 	void start();
 	void start(QImage image);
@@ -51,6 +57,7 @@ private:
 	const not_null<RpWidget*> _owner;
 	const Fn<QImage()> _capture;
 	const Fn<int(bool night)> _overlayAlpha;
+	const Mode _mode;
 	QImage _back;
 	QImage _image;
 	QImage _next;

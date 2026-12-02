@@ -247,9 +247,6 @@ constexpr auto kCommonModifiers = 0
 	| Qt::ShiftModifier
 	| Qt::MetaModifier
 	| Qt::ControlModifier;
-// m3eGram: translucent tint over the frosted panel backdrops. The compose
-// block stacks two of these (backdrop tint + drawField fill), so the alpha
-// is lower than the single-layer panels (185) to keep the blur visible.
 constexpr auto kPanelBackdropTintAlpha = 130;
 const auto kPsaAboutPrefix = "cloud_lng_about_psa_";
 
@@ -421,20 +418,12 @@ HistoryWidget::HistoryWidget(
 	_topBar->setBackdropCapture([=] {
 		return capturePanelBackdrop(_topBar->geometry());
 	});
-	style::PaletteChanged(
+	rpl::merge(
+		style::PaletteChanged(),
+		_scroll->scrolls(),
+		Core::liveBackgroundChanges().events()
 	) | rpl::on_next([=] {
-		_composeBackdrop->invalidate();
-		_topBar->invalidateBackdrop();
-	}, lifetime());
-	_scroll->scrolls() | rpl::on_next([=] {
-		_composeBackdrop->invalidate();
-		_topBar->invalidateBackdrop();
-		if (_subsectionTabs) {
-			_subsectionTabs->invalidateBackdrop();
-		}
-		if (const auto pinned = visiblePinnedBar()) {
-			pinned->invalidateBackdrop();
-		}
+		invalidatePanelBackdrops();
 	}, lifetime());
 
 	_scroll->setHandleTouch(false);
@@ -6477,6 +6466,7 @@ void HistoryWidget::showFinished() {
 }
 
 void HistoryWidget::doneShow() {
+	invalidatePanelBackdrops();
 	_topBar->setAnimatingMode(false);
 	updateCanSendMessage();
 	updateBotKeyboard();
@@ -7831,6 +7821,7 @@ void HistoryWidget::moveFieldControls() {
 	const auto replyStrip = (_editMsgId
 		|| replyTo()
 		|| readyToForward()
+		|| _kbReplyTo
 		|| _previewDrawPreview
 		|| _suggestOptions)
 		? st::historyReplyHeight
@@ -8827,6 +8818,7 @@ void HistoryWidget::updateHistoryGeometry(
 		if (_editMsgId
 			|| replyTo()
 			|| readyToForward()
+			|| _kbReplyTo
 			|| _previewDrawPreview
 			|| _suggestOptions) {
 			bottomInset += st::historyReplyHeight;
@@ -9169,7 +9161,7 @@ bool HistoryWidget::updateListSize(const Tgw::ScrollSnapshot *restore) {
 		_scroll->hide();
 	}
 	// m3eGram: the list pixels under the frosted panels have changed.
-	_composeBackdrop->invalidate();
+	invalidatePanelBackdrops();
 	_updateHistoryGeometryRequired = true;
 	return Tgw::ListScroll::Keep(this, restore ? *restore : direct);
 }
@@ -11596,21 +11588,11 @@ void HistoryWidget::updateReplyToName() {
 }
 
 void HistoryWidget::updateField() {
-	if (_repaintFieldScheduled) {
-		return;
-	}
-	_repaintFieldScheduled = true;
-	// m3eGram: the compose block top is measured from the widget bottom via
-	// the reserved bottom inset (the scroll now spans the whole widget).
-	const auto fieldAreaTop = height() - _listBottomInset;
-	rtlupdate(0, fieldAreaTop, width(), height() - fieldAreaTop);
+	_composeBackdrop->update();
 }
 
 void HistoryWidget::drawField(Painter &p, const QRect &rect) {
-	_repaintFieldScheduled = false;
-
 	auto backy = _field->y() - st::historySendPadding;
-	auto backh = fieldHeight() + 2 * st::historySendPadding;
 	auto hasForward = readyToForward();
 	auto drawMsgText = (_editMsgId || _replyTo) ? _replyEditMsg : _kbReplyTo;
 	if (_editMsgId
@@ -11620,14 +11602,14 @@ void HistoryWidget::drawField(Painter &p, const QRect &rect) {
 		|| _previewDrawPreview
 		|| _suggestOptions) {
 		backy -= st::historyReplyHeight;
-		backh += st::historyReplyHeight;
+		auto replyBg = st::historyReplyBg->c;
+		replyBg.setAlpha(kPanelBackdropTintAlpha);
+		p.fillRect(
+			myrtlrect(0, backy, width(), st::historyReplyHeight),
+			replyBg);
 	}
 	p.setInactive(
 		controller()->isGifPausedAtLeastFor(Window::GifPauseReason::Any));
-	// m3eGram: translucent reply strip over the frosted compose block.
-	auto replyBg = st::historyReplyBg->c;
-	replyBg.setAlpha(kPanelBackdropTintAlpha);
-	p.fillRect(myrtlrect(0, backy, width(), backh), replyBg);
 
 	const auto media = (!_previewDrawPreview && drawMsgText)
 		? drawMsgText->media()
@@ -11893,6 +11875,17 @@ bool HistoryWidget::paintShowAnimationFrame() {
 	return false;
 }
 
+void HistoryWidget::invalidatePanelBackdrops() {
+	_composeBackdrop->invalidate();
+	_topBar->invalidateBackdrop();
+	if (_subsectionTabs) {
+		_subsectionTabs->invalidateBackdrop();
+	}
+	if (const auto pinned = visiblePinnedBar()) {
+		pinned->invalidateBackdrop();
+	}
+}
+
 QImage HistoryWidget::capturePanelBackdrop(QRect rect) {
 	// m3eGram: backdrop source for the frosted panels. Renders the chat
 	// wallpaper (exactly the way HistoryWidget::paintEvent does) and the
@@ -11901,37 +11894,20 @@ QImage HistoryWidget::capturePanelBackdrop(QRect rect) {
 	if (!_history
 		|| !_list
 		|| _showAnimation
-		|| rect.isEmpty()
 		|| rect.width() > width()
 		|| rect.height() > height()) {
 		return QImage();
 	}
 	SendPendingMoveResizeEvents(this);
-	const auto ratio = style::DevicePixelRatio();
-	auto image = QImage(
-		rect.size() * ratio,
-		QImage::Format_ARGB32_Premultiplied);
-	if (image.isNull()) {
-		return QImage();
-	}
-	image.setDevicePixelRatio(ratio);
-	image.fill(st::windowBg->c);
-	auto p = QPainter(&image);
-
-	// Chat wallpaper. The background state is painted translated by
-	// backgroundFromY (see SectionWidget::PaintBackground widget overload);
-	// here the transform maps the panel rect to the image origin.
-	const auto fromy = controller()->content()->backgroundFromY();
-	const auto fillHeight = controller()->content()->height();
-	p.save();
-	p.translate(-rect.x(), fromy - rect.y());
-	Window::SectionWidget::PaintBackground(
-		p,
+	auto image = Window::SectionWidget::CaptureBackground(
+		controller(),
 		controller()->currentChatTheme(),
-		QSize(width(), fillHeight),
-		rect.translated(0, -fromy),
-		controller()->isGifPausedAtLeastFor(Window::GifPauseReason::Any));
-	p.restore();
+		width(),
+		rect);
+	if (image.isNull() || _scroll->isHidden()) {
+		return image;
+	}
+	auto p = QPainter(&image);
 
 	// Message list pixels (the scroll spans the whole widget now).
 	const auto scrollPos = _scroll->pos();
