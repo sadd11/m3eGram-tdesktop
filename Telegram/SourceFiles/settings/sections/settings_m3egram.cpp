@@ -8,14 +8,22 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_m3egram.h"
 
 #include "base/platform/base_platform_info.h"
+#include "boxes/about_box.h"
 #include "core/core_settings.h"
 #include "lang/lang_keys.h"
 #include "platform/platform_specific.h"
+#include "settings/sections/settings_advanced.h"
 #include "settings/sections/settings_chat.h"
+#include "settings/sections/settings_folders.h"
+#include "settings/sections/settings_local_storage.h"
 #include "settings/sections/settings_main.h"
+#include "settings/sections/settings_notifications.h"
 #include "settings/sections/settings_plugins.h"
+#include "settings/sections/settings_privacy_security.h"
+#include "settings/sections/settings_shortcuts.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
+#include "settings/settings_common_session.h"
 #include "ui/effects/panel_backdrop.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
@@ -29,6 +37,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
+#include <QtGui/QDesktopServices>
+#include <QtGui/QIcon>
 #include <QtWidgets/QApplication>
 
 namespace Settings {
@@ -38,7 +48,16 @@ using namespace Builder;
 
 constexpr auto kBlurSliderStep = 25;
 
-class M3eGramSection final : public Section<M3eGramSection> {
+enum class M3ePage {
+	Home,
+	General,
+	Appearance,
+	Chats,
+	Other,
+};
+
+template <M3ePage Page>
+class M3eGramSection final : public Section<M3eGramSection<Page>> {
 public:
 	M3eGramSection(
 		QWidget *parent,
@@ -46,6 +65,103 @@ public:
 
 	[[nodiscard]] rpl::producer<QString> title() override;
 };
+
+void SetupCard(not_null<Ui::RpWidget*> card) {
+	card->paintOn([=](QPainter &p) {
+		auto hq = PainterHighQualityEnabler(p);
+		p.setPen(Qt::NoPen);
+		p.setBrush(st::windowBgOver);
+		p.drawRoundedRect(
+			card->rect(),
+			st::settingsM3eCardRadius,
+			st::settingsM3eCardRadius);
+	});
+}
+
+void AddCard(
+		SectionBuilder &builder,
+		Fn<void(not_null<Ui::VerticalLayout*>, const WidgetContext&)> fill) {
+	builder.add([fill = std::move(fill)](const WidgetContext &ctx) {
+		auto card = object_ptr<Ui::VerticalLayout>(ctx.container);
+		SetupCard(card.data());
+		fill(card.data(), ctx);
+		return SectionBuilder::WidgetToAdd{
+			.widget = std::move(card),
+			.margin = st::settingsM3eCardMargin,
+		};
+	});
+}
+
+void AddPageLink(
+		not_null<Ui::VerticalLayout*> card,
+		const WidgetContext &ctx,
+		rpl::producer<QString> title,
+		Type section,
+		const style::icon &icon) {
+	AddButtonWithIcon(
+		card,
+		std::move(title),
+		st::settingsM3eCardButton,
+		{ &icon }
+	)->setClickedCallback([showOther = ctx.showOther, section] {
+		showOther(section);
+	});
+}
+
+void AddWebLink(
+		not_null<Ui::VerticalLayout*> card,
+		rpl::producer<QString> title,
+		QUrl url,
+		const style::icon &icon) {
+	AddButtonWithIcon(
+		card,
+		std::move(title),
+		st::settingsM3eCardButton,
+		{ &icon }
+	)->setClickedCallback([url = std::move(url)] {
+		QDesktopServices::openUrl(url);
+	});
+}
+
+void AddBrandHeader(SectionBuilder &builder) {
+	builder.add([](const WidgetContext &ctx) {
+		auto header = object_ptr<Ui::RpWidget>(ctx.container);
+		const auto raw = header.data();
+		raw->resize(raw->width(), style::ConvertScale(96));
+		const auto version = currentVersionShortText();
+		raw->paintOn([=, icon = QIcon(u":/gui/art/m3egram_icon.png"_q)](
+				QPainter &p) {
+			const auto side = style::ConvertScale(52);
+			const auto gap = style::ConvertScale(16);
+			const auto top = (raw->height() - side) / 2;
+			icon.paint(&p, style::rtlrect(0, top, side, side, raw->width()));
+
+			const auto textLeft = side + gap;
+			const auto textWidth = std::max(0, raw->width() - textLeft);
+			const auto align = Qt::AlignVCenter
+				| (style::RightToLeft() ? Qt::AlignRight : Qt::AlignLeft);
+			const auto half = side / 2;
+			p.setFont(st::semiboldFont->f);
+			p.setPen(st::windowFg);
+			p.drawText(
+				style::rtlrect(
+					textLeft, top, textWidth, half, raw->width()),
+				align,
+				u"m3eGram"_q);
+			p.setFont(st::normalFont->f);
+			p.setPen(st::windowSubTextFg);
+			p.drawText(
+				style::rtlrect(
+					textLeft, top + half, textWidth, half, raw->width()),
+				align,
+				version);
+		});
+		return SectionBuilder::WidgetToAdd{
+			.widget = std::move(header),
+			.margin = st::settingsM3eHeaderMargin,
+		};
+	});
+}
 
 void PaintBlurSample(QPainter &p, QRect rect) {
 	const auto unit = std::max(1, rect.height() / 8);
@@ -144,6 +260,7 @@ void AddBlurControl(
 		.factory = [=](not_null<Ui::VerticalLayout*> container)
 				-> object_ptr<Ui::RpWidget> {
 			auto row = object_ptr<Ui::VerticalLayout>(container);
+			SetupCard(row.data());
 			Ui::AddSubsectionTitle(row.data(), (*title)());
 
 			auto control = MakeSliderWithLabel(
@@ -179,25 +296,68 @@ void AddBlurControl(
 		},
 		.id = std::move(id),
 		.title = (*title)(),
+		.margin = st::settingsM3eCardMargin,
 		.keywords = { u"blur"_q, u"размытие"_q },
 	});
 }
 
-const auto kMeta = BuildHelper({
-	.id = M3eGramSection::Id(),
+const auto kHome = BuildHelper({
+	.id = M3eGramSection<M3ePage::Home>::Id(),
 	.parentId = MainId(),
 	.title = &tr::lng_m3e_settings_title,
 	.icon = &st::menuIconPalette,
 }, [](SectionBuilder &builder) {
-	builder.addSkip();
-	builder.addSectionButton({
-		.title = tr::lng_m3e_plugins_title(),
-		.targetSection = PluginsId(),
-		.icon = { &st::menuIconManage },
-		.keywords = { u"plugins"_q, u"плагины"_q, u"extera"_q },
+	AddBrandHeader(builder);
+	builder.addSubsectionTitle(tr::lng_m3e_categories());
+	AddCard(builder, [](auto card, const auto &ctx) {
+		AddPageLink(card, ctx, tr::lng_m3e_general(),
+			M3eGramSection<M3ePage::General>::Id(), st::menuIconSettings);
+		AddPageLink(card, ctx, tr::lng_m3e_appearance(),
+			M3eGramSection<M3ePage::Appearance>::Id(), st::menuIconPalette);
+		AddPageLink(card, ctx, tr::lng_m3e_chats(),
+			M3eGramSection<M3ePage::Chats>::Id(), st::menuIconChatBubble);
+		AddPageLink(card, ctx, tr::lng_m3e_plugins_title(),
+			PluginsId(), st::menuIconManage);
+		AddPageLink(card, ctx, tr::lng_m3e_other(),
+			M3eGramSection<M3ePage::Other>::Id(), st::menuIconStar);
 	});
 	builder.addSkip();
-	builder.addDivider();
+	builder.addSubsectionTitle(tr::lng_m3e_links());
+	AddCard(builder, [](auto card, const auto &) {
+		AddWebLink(card, tr::lng_m3e_source(),
+			QUrl(u"https://github.com/wafuv/m3eGram-tdesktop"_q),
+			st::menuIconLink);
+	});
+	builder.addSkip();
+});
+
+const auto kGeneral = BuildHelper({
+	.id = M3eGramSection<M3ePage::General>::Id(),
+	.parentId = M3eGramId(),
+	.title = &tr::lng_m3e_general,
+	.icon = &st::menuIconSettings,
+}, [](SectionBuilder &builder) {
+	builder.addSkip();
+	AddCard(builder, [](auto card, const auto &ctx) {
+		AddPageLink(card, ctx, tr::lng_settings_section_notify(),
+			NotificationsId(), st::menuIconNotifications);
+		AddPageLink(card, ctx, tr::lng_m3e_storage(),
+			LocalStorageId(), st::menuIconStorage);
+		AddPageLink(card, ctx, tr::lng_m3e_privacy(),
+			PrivacySecurityId(), st::menuIconLock);
+		AddPageLink(card, ctx, tr::lng_settings_advanced(),
+			AdvancedId(), st::menuIconSettings);
+	});
+	builder.addSkip();
+});
+
+const auto kAppearance = BuildHelper({
+	.id = M3eGramSection<M3ePage::Appearance>::Id(),
+	.parentId = M3eGramId(),
+	.title = &tr::lng_m3e_appearance,
+	.icon = &st::menuIconPalette,
+}, [](SectionBuilder &builder) {
+	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_m3e_blur_title());
 	AddBlurControl(
 		builder,
@@ -255,27 +415,78 @@ const auto kMeta = BuildHelper({
 			.keywords = { u"accent"_q, u"color"_q, u"цвет"_q },
 		};
 	});
+	builder.addSkip();
+});
+
+const auto kChats = BuildHelper({
+	.id = M3eGramSection<M3ePage::Chats>::Id(),
+	.parentId = M3eGramId(),
+	.title = &tr::lng_m3e_chats,
+	.icon = &st::menuIconChatBubble,
+}, [](SectionBuilder &builder) {
+	builder.addSkip();
+	AddCard(builder, [](auto card, const auto &ctx) {
+		AddPageLink(card, ctx, tr::lng_m3e_chat_folders(),
+			FoldersId(), st::menuIconAddToFolder);
+		AddPageLink(card, ctx, tr::lng_settings_shortcuts(),
+			ShortcutsId(), st::menuIconShortcut);
+		AddPageLink(card, ctx, tr::lng_m3e_chat_options(),
+			ChatId(), st::menuIconChatBubble);
+	});
 	builder.addDividerText(tr::lng_m3e_folder_shortcuts());
 	builder.addSkip();
 });
 
-M3eGramSection::M3eGramSection(
+const auto kOther = BuildHelper({
+	.id = M3eGramSection<M3ePage::Other>::Id(),
+	.parentId = M3eGramId(),
+	.title = &tr::lng_m3e_other,
+	.icon = &st::menuIconStar,
+}, [](SectionBuilder &builder) {
+	builder.addSkip();
+	AddCard(builder, [](auto card, const auto &) {
+		AddWebLink(card, tr::lng_m3e_builds(),
+			QUrl(u"https://github.com/wafuv/m3eGram-tdesktop/actions"_q),
+			st::menuIconDevices);
+		AddWebLink(card, tr::lng_m3e_issues(),
+			QUrl(u"https://github.com/wafuv/m3eGram-tdesktop/issues"_q),
+			st::menuIconLink);
+	});
+	builder.addSkip();
+});
+
+template <M3ePage Page>
+M3eGramSection<Page>::M3eGramSection(
 	QWidget *parent,
 	not_null<Window::SessionController*> controller)
-: Section(parent, controller) {
+: Section<M3eGramSection<Page>>(parent, controller) {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
-	build(content, kMeta.build);
+	switch (Page) {
+	case M3ePage::Home: this->build(content, kHome.build); break;
+	case M3ePage::General: this->build(content, kGeneral.build); break;
+	case M3ePage::Appearance: this->build(content, kAppearance.build); break;
+	case M3ePage::Chats: this->build(content, kChats.build); break;
+	case M3ePage::Other: this->build(content, kOther.build); break;
+	}
 	Ui::ResizeFitChild(this, content);
 }
 
-rpl::producer<QString> M3eGramSection::title() {
-	return tr::lng_m3e_settings_title();
+template <M3ePage Page>
+rpl::producer<QString> M3eGramSection<Page>::title() {
+	switch (Page) {
+	case M3ePage::Home: return tr::lng_m3e_settings_title();
+	case M3ePage::General: return tr::lng_m3e_general();
+	case M3ePage::Appearance: return tr::lng_m3e_appearance();
+	case M3ePage::Chats: return tr::lng_m3e_chats();
+	case M3ePage::Other: return tr::lng_m3e_other();
+	}
+	Unexpected("M3EGram settings page.");
 }
 
 } // namespace
 
 Type M3eGramId() {
-	return M3eGramSection::Id();
+	return M3eGramSection<M3ePage::Home>::Id();
 }
 
 } // namespace Settings

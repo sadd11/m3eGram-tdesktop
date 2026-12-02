@@ -15,6 +15,15 @@ settingsButton: SettingsButton(infoProfileButton) {
 	padding: margins(60px, 12px, 22px, 12px);
 	iconLeft: 20px;
 }
+
+settingsM3eCardButton: SettingsButton(settingsButton) {
+	textBg: transparent;
+}
+
+settingsM3eCardRadius: 20px;
+settingsM3eCardMargin: margins(16px, 3px, 16px, 7px);
+settingsM3eHeaderMargin: margins(28px, 2px, 28px, 6px);
+
 settingsButtonRightLabelSpoiler: SettingsButton(settingsButton) {
 	rightLabel: FlatLabel(defaultSettingsRightLabel) {
 		palette: TextPalette(defaultTextPalette) {

@@ -9177,4 +9177,18 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_m3e_accent_title" = "Цветовые акценты M3E";
 "lng_m3e_folder_shortcuts" = "Alt+1–Alt+9 открывают вкладки папок в порядке их расположения.";
 
+"lng_m3e_categories" = "Разделы";
+"lng_m3e_general" = "Основные";
+"lng_m3e_appearance" = "Внешний вид";
+"lng_m3e_chats" = "Чаты";
+"lng_m3e_other" = "Другое";
+"lng_m3e_links" = "Ссылки";
+"lng_m3e_source" = "Исходный код на GitHub";
+"lng_m3e_storage" = "Данные и память";
+"lng_m3e_privacy" = "Конфиденциальность";
+"lng_m3e_chat_folders" = "Папки чатов";
+"lng_m3e_chat_options" = "Настройки чатов";
+"lng_m3e_builds" = "Сборки на GitHub";
+"lng_m3e_issues" = "Сообщить о проблеме";
+
 // Keys finished
