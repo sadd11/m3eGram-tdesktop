@@ -13,6 +13,7 @@
 # host registers before the interpreter starts.
 
 import ast
+import inspect
 import json
 import sys
 import threading
@@ -93,6 +94,23 @@ def resolve_async(token, async_id, ok, payload_json):
         traceback.print_exc()
 
 
+class SendMessageParams(dict):
+    @property
+    def message(self):
+        return self.get("text")
+
+    @message.setter
+    def message(self, text):
+        self["text"] = text
+
+
+def _requires_android(module_name):
+    return any(
+        module_name == root or module_name.startswith(root + ".")
+        for root in ("android", "androidx", "java", "org.telegram", "com.exteragram")
+    )
+
+
 def scan_meta(source):
     """Parse module-level __metadata__ constants and the BasePlugin class.
 
@@ -108,6 +126,16 @@ def scan_meta(source):
     meta = {}
     plugin_class = None
     for node in tree.body:
+        if isinstance(node, ast.Import):
+            imports = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0:
+            imports = [node.module or ""]
+        else:
+            imports = []
+        for name in imports:
+            if _requires_android(name):
+                return {"__android_module__": name}
+
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if (
@@ -142,6 +170,10 @@ def scan_meta(source):
     return meta
 
 
+def scan_meta_json(source):
+    return dumps(scan_meta(source))
+
+
 def _find_plugin_class(module):
     from base_plugin import BasePlugin
 
@@ -151,6 +183,7 @@ def _find_plugin_class(module):
             isinstance(value, type)
             and issubclass(value, BasePlugin)
             and value is not BasePlugin
+            and value.__module__ == module.__name__
         ):
             found = value
     return found
@@ -198,10 +231,7 @@ def load_plugin(token, module_name, code, extra_paths):
     try:
         cls = _find_plugin_class(module)
         if cls is None:
-            return dumps({
-                "ok": False,
-                "error": "No BasePlugin subclass found in module",
-            })
+            raise ValueError("Define a class inheriting from BasePlugin")
         instance = cls()
         instance._m3e_token = token
         entry = {
@@ -209,11 +239,13 @@ def load_plugin(token, module_name, code, extra_paths):
             "module": module,
             "cls": cls,
             "instance": instance,
-            "hooks": set(),
+            "hooks": set(getattr(instance, "_hooks", ())),
+            "settings_callbacks": {},
         }
         _registry[token] = entry
         return dumps({"ok": True})
     except Exception:
+        sys.modules.pop(module_name, None)
         return dumps({
             "ok": False,
             "error": traceback.format_exc(limit=8),
@@ -236,16 +268,16 @@ def _call_method(token, names, args, kwargs=None):
             break
     if fn is None:
         return None
+    kwargs = kwargs or {}
+    signature = inspect.signature(fn)
     try:
-        if kwargs:
-            return fn(*args, **kwargs)
-        return fn(*args)
+        signature.bind(*args, **kwargs)
     except TypeError:
-        # Signature mismatch (e.g. hook arity): retry without extras.
-        try:
-            return fn(args[0]) if args else fn()
-        except Exception:
+        if not args or kwargs:
             raise
+        signature.bind(args[0])
+        return fn(args[0])
+    return fn(*args, **kwargs)
 
 
 def _normalize_hook_result(result, fallback_params):
@@ -284,8 +316,11 @@ def _call_instance(token, method, arg_json):
         arg = None
 
     if method == "onLoad":
-        _call_method(token, ("on_plugin_load", "onLoad"), ())
-        return None
+        try:
+            _call_method(token, ("on_plugin_load", "onLoad"), ())
+        except Exception:
+            return dumps({"ok": False, "error": traceback.format_exc(limit=8)})
+        return dumps({"ok": True})
     if method == "onUnload":
         _call_method(token, ("on_plugin_unload", "onUnload"), ())
         return None
@@ -306,7 +341,7 @@ def _call_instance(token, method, arg_json):
         )
         return None
     if method == "onSendMessageHook":
-        params = arg if isinstance(arg, dict) else {}
+        params = SendMessageParams(arg) if isinstance(arg, dict) else SendMessageParams()
         account = params.get("account", 0)
         result = _call_method(
             token,
@@ -321,6 +356,8 @@ def _settings_rows(token):
     entry = _entry(token)
     if entry is None:
         return "[]"
+    callbacks = entry["settings_callbacks"]
+    callbacks.clear()
     fn = getattr(entry["instance"], "create_settings", None)
     if not callable(fn):
         return "[]"
@@ -335,11 +372,18 @@ def _settings_rows(token):
     for row in rows:
         to_dict = getattr(row, "to_dict", None)
         if callable(to_dict):
-            out.append(to_dict())
+            data = to_dict()
         elif isinstance(row, dict):
-            out.append(row)
+            data = dict(row)
         else:
-            out.append({"type": "text", "text": str(row)})
+            data = {"type": "text", "text": str(row)}
+        for field in ("on_change", "on_click"):
+            callback = data.get(field)
+            if callable(callback):
+                callback_id = "settings:%d:%s" % (len(out), field)
+                callbacks[callback_id] = callback
+                data[field] = {"__callback": callback_id}
+        out.append(data)
     return dumps(out)
 
 
@@ -348,12 +392,17 @@ def _fire_callback(token, callback_id, arg_json):
         arg = loads(arg_json)
     except Exception:
         arg = None
-    _call_method(token, ("on_callback", "onCallback"), (callback_id, arg))
+    entry = _entry(token)
+    callback = entry["settings_callbacks"].get(callback_id) if entry else None
+    if callback is not None:
+        callback(arg)
+    else:
+        _call_method(token, ("on_callback", "onCallback"), (callback_id, arg))
     return None
 
 
 def _resolve_async(token, async_id, ok, payload_json):
-    resolve_async(token, async_id, bool(ok), payload_json)
+    resolve_async(token, async_id, ok in (True, "1", "true"), payload_json)
     return None
 
 
@@ -364,6 +413,9 @@ def _reject_async(token, async_id, error):
 
 def _unload(token):
     entry = _registry.pop(token, None)
+    for key in tuple(_async):
+        if key[0] == token:
+            _async.pop(key, None)
     if entry is None:
         return
     instance = entry.get("instance")

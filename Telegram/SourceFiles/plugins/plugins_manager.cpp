@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_thread.h"
 #include "history/history.h"
 #include "history/history_item.h"
+#include "lang/lang_keys.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
@@ -25,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 
+#include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -332,7 +334,11 @@ void Manager::scan() {
 			const DispatchGuard guard(runtime.get());
 			if (!runtime->eval(code, fileName)) {
 				descriptor.loadFailed = true;
-				descriptor.error = runtime->lastError();
+				const auto logFile = QFileInfo(fileName).completeBaseName()
+					+ u".converted.log"_q;
+				descriptor.error = dir.exists(logFile)
+					? tr::lng_m3e_plugins_conversion_error(tr::now)
+					: runtime->lastError();
 			}
 		} else {
 			descriptor.loadFailed = true;
@@ -443,21 +449,41 @@ void Manager::scanPythonPlugin(
 
 	descriptor.pythonCode = code;
 	descriptor.pythonPaths = paths;
-	descriptor.pythonModule = u"m3e_plugin_"_q + base;
+	descriptor.pythonModule = u"m3e_plugin_"_q + QString::fromLatin1(
+		QCryptographicHash::hash(
+			descriptor.fileName.toUtf8(),
+			QCryptographicHash::Sha256).toHex());
 
 	if (!PythonRuntime::Available()) {
-		// Interpreter not initialized (not downloaded yet): assume the
-		// file is a plugin and let loadOne report real errors later.
+		descriptor.pythonMetadataPending = true;
 		descriptor.meta.id = base;
 		descriptor.meta.name = base;
 		descriptor.hasInstance = true;
 		return;
 	}
 
+	scanPythonMetadata(descriptor);
+}
+
+void Manager::scanPythonMetadata(PluginDescriptor &descriptor) {
+	descriptor.pythonMetadataPending = false;
+	const auto base = QFileInfo(descriptor.fileName).completeBaseName();
+	descriptor.loadFailed = false;
+	descriptor.error = QString();
+	descriptor.hasInstance = false;
 	const auto metaJson = PythonRuntime::ScanMeta(
-		QString::fromUtf8(code));
+		QString::fromUtf8(descriptor.pythonCode));
 	const auto doc = QJsonDocument::fromJson(metaJson.toUtf8());
 	const auto object = doc.object();
+	if (const auto module = object.value(u"__android_module__"_q).toString();
+		!module.isEmpty()) {
+		descriptor.loadFailed = true;
+		descriptor.error = tr::lng_m3e_plugins_android_required(
+			tr::now,
+			lt_module,
+			module);
+		return;
+	}
 	if (const auto error = object.value(u"__error__"_q).toString();
 		!error.isEmpty()) {
 		descriptor.loadFailed = true;
@@ -477,10 +503,7 @@ void Manager::scanPythonPlugin(
 	if (descriptor.meta.name.isEmpty()) {
 		descriptor.meta.name = descriptor.meta.id;
 	}
-	descriptor.hasInstance = !object
-		.value(u"__plugin_class__"_q)
-		.toString()
-		.isEmpty();
+	descriptor.hasInstance = true;
 }
 
 void Manager::loadOne(PluginDescriptor &descriptor) {
@@ -509,7 +532,15 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 			recordError(descriptor.fileName, error);
 			return;
 		}
-		python->callInstance(u"onLoad"_q);
+		const auto started = python->callInstance(u"onLoad"_q).toMap();
+		if (!started.value(u"ok"_q).toBool()) {
+			python->unload();
+			const auto error = started.value(u"error"_q).toString();
+			recordError(descriptor.fileName, error.isEmpty()
+				? tr::lng_m3e_plugins_load_error(tr::now)
+				: error);
+			return;
+		}
 		python->callInstance(u"onAppEvent"_q, u"start"_q);
 		Loaded loaded;
 		loaded.fileName = descriptor.fileName;
@@ -747,6 +778,11 @@ void Manager::loadPendingPython() {
 		_changed.fire({});
 		return;
 	}
+	for (auto &descriptor : _descriptors) {
+		if (descriptor.pythonMetadataPending) {
+			scanPythonMetadata(descriptor);
+		}
+	}
 	for (const auto &fileName : pending) {
 		if (const auto descriptor = findDescriptor(fileName);
 			descriptor && descriptor->state.enabled) {
@@ -898,20 +934,7 @@ QVariantList Manager::settingsRows(const QString &fileName) {
 			: QVariantList();
 	}
 	if (descriptor->python) {
-		if (!PythonRuntime::Available()) {
-			return {};
-		}
-		auto python = std::make_unique<PythonRuntime>(fileName);
-		QString error;
-		if (!python->load(
-				descriptor->pythonModule,
-				descriptor->pythonCode,
-				descriptor->pythonPaths,
-				&error)) {
-			return {};
-		}
-		python->callInstance(u"onLoad"_q);
-		return python->settingsRows();
+		return {};
 	}
 	auto runtime = std::make_unique<Runtime>();
 	auto bridge = std::make_unique<Bridge>(

@@ -9145,13 +9145,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_m3e_plugins_open_folder" = "Открыть папку плагинов";
 "lng_m3e_plugins_reload" = "Перезагрузить плагины";
 "lng_m3e_plugins_reload_done" = "Плагины перезагружены";
-"lng_m3e_plugins_convert" = "Конвертировать exteraGram-плагин (.py)";
 "lng_m3e_plugins_install" = "Установить плагин из файла…";
 "lng_m3e_plugins_installed" = "Плагин установлен";
 "lng_m3e_plugins_install_failed" = "Не удалось установить плагин";
-"lng_m3e_plugins_empty" = "Плагины не найдены.\nСкопируйте .js файлы в папку плагинов и нажмите «Перезагрузить плагины».";
+"lng_m3e_plugins_empty" = "Плагины не найдены. Установите файл .plugin, .py или .js.";
 "lng_m3e_plugins_available" = "Доступные плагины";
 "lng_m3e_plugins_back" = "Назад";
 "lng_m3e_plugins_load_error" = "Ошибка загрузки";
+"lng_m3e_plugins_details" = "Настройки плагина";
+"lng_m3e_plugins_conversion_error" = "Старый конвертер создал некорректный JavaScript. Уберите этот .js из папки плагинов и установите исходный файл .plugin или .py.";
+"lng_m3e_plugins_android_required" = "Плагину нужен модуль Android {module}. Для m3eGram требуется настольная версия плагина.";
+"lng_m3e_plugins_file_filter" = "Плагины (*.plugin *.py *.elyx *.eaf *.jplugin *.js)";
+"lng_m3e_plugins_exists" = "Плагин с таким именем уже установлен.";
+"lng_m3e_plugins_no_script" = "В пакете не найден JavaScript-файл.";
+"lng_m3e_plugins_unknown_format" = "Формат файла плагина не поддерживается.";
 
 // Keys finished

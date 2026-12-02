@@ -2291,8 +2291,8 @@ PRIVATE
     plugins/plugins_archive.h
     plugins/plugins_bridge.cpp
     plugins/plugins_bridge.h
-    plugins/plugins_converter.cpp
-    plugins/plugins_converter.h
+    plugins/plugins_install.cpp
+    plugins/plugins_install.h
     plugins/plugins_manager.cpp
     plugins/plugins_manager.h
     plugins/plugins_python_runtime.cpp

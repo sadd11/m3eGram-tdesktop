@@ -54,6 +54,7 @@ struct PluginDescriptor {
 	// m3eGram: Python plugins (.py / .plugin / .elyx / .eaf) keep their
 	// resolved source and sys.path entries from the scan for load time.
 	bool python = false;
+	bool pythonMetadataPending = false;
 	QByteArray pythonCode;
 	QStringList pythonPaths;
 	QString pythonModule;
@@ -155,6 +156,7 @@ private:
 	void scanPythonPlugin(
 		PluginDescriptor &descriptor,
 		const QString &path);
+	void scanPythonMetadata(PluginDescriptor &descriptor);
 	void loadOne(PluginDescriptor &descriptor);
 	void unloadOne(const QString &fileName);
 	void unloadAll();
@@ -209,8 +211,5 @@ private:
 
 // Called once from Core::Application::run().
 void Init();
-
-// Opens the .py -> .js conversion dialog (exteraGram plugin converter).
-void RunConverter(not_null<Window::SessionController*> controller);
 
 } // namespace Plugins

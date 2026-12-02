@@ -9,7 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "core/application.h"
 #include "lang/lang_keys.h"
-#include "plugins/plugins_converter.h"
+#include "plugins/plugins_install.h"
 #include "plugins/plugins_manager.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_builder.h"
@@ -77,6 +77,7 @@ void PluginsSection::rebuildList() {
 		return;
 	}
 	if (_list) {
+		_list->hide();
 		_list->deleteLater();
 	}
 	_list = Ui::CreateChild<Ui::VerticalLayout>(_content);
@@ -90,14 +91,17 @@ void PluginsSection::rebuildList() {
 	} else {
 		for (const auto &descriptor : descriptors) {
 			const auto fileName = descriptor.fileName;
-			auto title = descriptor.meta.name;
+			auto title = descriptor.meta.name.trimmed();
+			if (title.isEmpty()) {
+				title = fileName;
+			}
 			if (!descriptor.meta.version.isEmpty()) {
 				title += u" (%1)"_q.arg(descriptor.meta.version);
 			}
 			const auto button = AddButtonWithIcon(
 				_list,
 				rpl::single(title),
-				st::settingsButtonNoIcon,
+				st::settingsButton,
 				{ &st::menuIconManage });
 			button->toggleOn(rpl::single(descriptor.state.enabled));
 			button->toggledValue(
@@ -105,31 +109,34 @@ void PluginsSection::rebuildList() {
 				manager->setEnabled(fileName, enabled);
 			}, button->lifetime());
 
-			auto subtitle = descriptor.meta.author;
-			if (!subtitle.isEmpty()) {
+			auto subtitle = descriptor.meta.author.trimmed();
+			const auto description = descriptor.meta.description.trimmed();
+			if (!subtitle.isEmpty() && !description.isEmpty()) {
 				subtitle += u" · "_q;
 			}
-			subtitle += descriptor.meta.description;
-			if (subtitle.isEmpty()) {
-				subtitle = fileName;
+			subtitle += description;
+			if (subtitle.isEmpty() && descriptor.hasInstance) {
+				subtitle = tr::lng_m3e_plugins_details(tr::now);
 			}
-			const auto info = AddButtonWithIcon(
-				_list,
-				rpl::single(subtitle),
-				st::settingsButtonNoIcon,
-				{ &st::menuIconManage });
-			info->setClickedCallback([=] {
-				showDetail(fileName);
-			});
+			if (!subtitle.isEmpty()) {
+				const auto info = AddButtonWithIcon(
+					_list,
+					rpl::single(subtitle),
+					st::settingsButtonNoIcon);
+				if (descriptor.hasInstance) {
+					info->setClickedCallback([=] {
+						showDetail(fileName);
+					});
+				}
+			}
 			if (descriptor.loadFailed && !descriptor.error.isEmpty()) {
 				const auto error = _list->add(object_ptr<Ui::FlatLabel>(
 					_list,
 					u"%1: %2"_q.arg(
 						tr::lng_m3e_plugins_load_error(tr::now),
 						descriptor.error),
-					st::defaultFlatLabel));
+					st::defaultFlatLabel), st::settingsButtonNoIcon.padding);
 				error->setTextColorOverride(st::boxTextFgError->c);
-				error->setBreakEverywhere(true);
 			}
 			Ui::AddDivider(_list);
 		}
@@ -143,15 +150,17 @@ void PluginsSection::showDetail(const QString &fileName) {
 	}
 	_detailFileName = fileName;
 	if (_detail) {
+		_detail->hide();
 		_detail->deleteLater();
 	}
 	_detail = Ui::CreateChild<Ui::VerticalLayout>(_content);
+	_detail->show();
 	const auto manager = &Plugins::Manager::Instance();
 	Ui::AddSkip(_detail);
 	const auto back = AddButtonWithIcon(
 		_detail,
 		tr::lng_m3e_plugins_back(),
-		st::settingsButtonNoIcon,
+		st::settingsButton,
 		{ &st::menuIconSettings });
 	back->setClickedCallback([=] {
 		hideDetail();
@@ -182,7 +191,7 @@ void PluginsSection::showDetail(const QString &fileName) {
 			const auto button = AddButtonWithIcon(
 				_detail,
 				rpl::single(text),
-				st::settingsButtonNoIcon,
+				st::settingsButton,
 				{ &st::menuIconManage });
 			button->toggleOn(rpl::single(value.toBool()));
 			button->toggledValue(
@@ -259,7 +268,7 @@ void PluginsSection::showDetail(const QString &fileName) {
 			const auto button = AddButtonWithIcon(
 				_detail,
 				rpl::single(row.value(u"text"_q).toString()),
-				st::settingsButtonNoIcon,
+				st::settingsButton,
 				{ &st::menuIconManage });
 			button->setClickedCallback([=] {
 				if (!onClickCallback.isEmpty()) {
@@ -278,6 +287,7 @@ void PluginsSection::showDetail(const QString &fileName) {
 void PluginsSection::hideDetail() {
 	_detailFileName = QString();
 	if (_detail) {
+		_detail->hide();
 		_detail->deleteLater();
 		_detail = nullptr;
 	}
@@ -309,6 +319,7 @@ void PluginsSection::relayout() {
 		}
 	}
 	if (detailShown && _detail) {
+		_detail->resizeToWidth(width);
 		_detail->moveToLeft(0, 0);
 		height = _detail->height();
 	}
@@ -320,7 +331,6 @@ void PluginsSection::setupContent() {
 	_content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	const auto controller = this->controller();
 
-	_list = Ui::CreateChild<Ui::VerticalLayout>(_content);
 	_actions = Ui::CreateChild<Ui::VerticalLayout>(_content);
 	_detail = nullptr;
 
@@ -328,7 +338,7 @@ void PluginsSection::setupContent() {
 	AddButtonWithIcon(
 		_actions,
 		tr::lng_m3e_plugins_reload(),
-		st::settingsButtonNoIcon,
+		st::settingsButton,
 		{ &st::menuIconManage }
 	)->setClickedCallback([=] {
 		manager->reload();
@@ -338,7 +348,7 @@ void PluginsSection::setupContent() {
 	AddButtonWithIcon(
 		_actions,
 		tr::lng_m3e_plugins_open_folder(),
-		st::settingsButtonNoIcon,
+		st::settingsButton,
 		{ &st::menuIconShowInFolder }
 	)->setClickedCallback([=] {
 		QDesktopServices::openUrl(QUrl::fromLocalFile(
@@ -346,23 +356,15 @@ void PluginsSection::setupContent() {
 	});
 	AddButtonWithIcon(
 		_actions,
-		tr::lng_m3e_plugins_convert(),
-		st::settingsButtonNoIcon,
-		{ &st::menuIconEdit }
-	)->setClickedCallback([=] {
-		Plugins::RunConverter(controller);
-	});
-	AddButtonWithIcon(
-		_actions,
 		tr::lng_m3e_plugins_install(),
-		st::settingsButtonNoIcon,
+		st::settingsButton,
 		{ &st::menuIconAdd }
 	)->setClickedCallback([=] {
 		const auto path = QFileDialog::getOpenFileName(
 			controller->window().widget().get(),
 			tr::lng_m3e_plugins_install(tr::now),
 			QString(),
-			u"Плагины (*.jplugin *.plugin *.elyx *.eaf *.js *.py)"_q);
+			tr::lng_m3e_plugins_file_filter(tr::now));
 		if (path.isEmpty()) {
 			return;
 		}
@@ -410,9 +412,9 @@ const auto kMeta = BuildHelper({
 	});
 	builder.add(nullptr, [] {
 		return SearchEntry{
-			.id = u"plugins/convert"_q,
-			.title = tr::lng_m3e_plugins_convert(tr::now),
-			.keywords = { u"convert"_q, u"extera"_q, u"конвертировать"_q },
+			.id = u"plugins/install"_q,
+			.title = tr::lng_m3e_plugins_install(tr::now),
+			.keywords = { u"install"_q, u"extera"_q, u"установить"_q },
 		};
 	});
 });

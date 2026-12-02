@@ -22,10 +22,10 @@ class AppEvent(enum.IntEnum):
 
 
 class HookStrategy(enum.IntEnum):
-    PASS = 0
+    PASS = DEFAULT = 0
     CANCEL = 1
     MODIFY = 2
-    FINAL = 3
+    FINAL = MODIFY_FINAL = 3
 
 
 class HookResult:

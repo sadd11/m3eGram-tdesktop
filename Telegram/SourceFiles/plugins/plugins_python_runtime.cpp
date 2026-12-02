@@ -213,12 +213,6 @@ void InstallM3eModule();
 
 PythonRuntime::HostCallFn _hostCall;
 
-[[nodiscard]] QString HostErrorJson(const QString &message) {
-	return QString::fromUtf8(QJsonDocument(QJsonObject{
-		{ u"__error__"_q, message },
-	}).toJson(QJsonDocument::Compact));
-}
-
 // ------------------------------------------------------------------ helpers
 
 struct GILGuard final {
@@ -707,10 +701,10 @@ QString PythonRuntime::ScanMeta(const QString &source) {
 	}
 	const GILGuard guard;
 	const auto result = CallRuntimeFunction(
-		"scan_meta",
+		"scan_meta_json",
 		{ source });
 	return result.isEmpty()
-		? HostErrorJson(u"scan_meta failed"_q)
+		? uR"({"__error__":"Unable to read Python plugin metadata"})"_q
 		: result;
 }
 

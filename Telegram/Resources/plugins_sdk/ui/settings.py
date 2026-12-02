@@ -42,6 +42,10 @@ class Input(_Row):
         )
 
 
+class EditText(Input):
+    _type = "edittext"
+
+
 class Switch(_Row):
     _type = "switch"
 
@@ -55,11 +59,11 @@ class Selector(_Row):
     _type = "selector"
 
     def __init__(self, key, text="", options=None, default=None,
-                 subtext="", **kwargs):
+                 subtext="", *, items=None, **kwargs):
         super().__init__(
             key=key,
             text=text,
-            options=options or [],
+            items=items if items is not None else (options or []),
             default=default,
             subtext=subtext,
             **kwargs,

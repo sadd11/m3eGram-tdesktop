@@ -89,6 +89,15 @@ int Runtime::_interruptHandler(JSContext *, void *opaque) {
 }
 
 bool Runtime::eval(const QByteArray &code, const QString &name) {
+	return evaluate(code, name, JS_EVAL_TYPE_GLOBAL);
+}
+
+bool Runtime::checkSyntax(const QByteArray &code, const QString &name) {
+	return evaluate(code, name, JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_COMPILE_ONLY);
+}
+
+bool Runtime::evaluate(const QByteArray &code, const QString &name, int flags) {
+	_lastError = QString();
 	if (!_ctx) {
 		return false;
 	}
@@ -98,7 +107,7 @@ bool Runtime::eval(const QByteArray &code, const QString &name) {
 		code.constData(),
 		code.size(),
 		nameUtf.constData(),
-		JS_EVAL_TYPE_GLOBAL);
+		flags);
 	const auto ok = !JS_IsException(result);
 	JS_FreeValue(_ctx, result);
 	if (!ok) {

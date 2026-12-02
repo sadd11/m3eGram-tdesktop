@@ -34,6 +34,7 @@ public:
 
 	// Evaluate a script (module-like global code), returns false on error.
 	bool eval(const QByteArray &code, const QString &name);
+	[[nodiscard]] bool checkSyntax(const QByteArray &code, const QString &name);
 
 	// Resolve a dotted global path ("Plugin._invoke") and call it.
 	QVariant callGlobal(
@@ -62,6 +63,7 @@ private:
 	static int _interruptHandler(JSContext *ctx, void *opaque);
 
 	void reset();
+	[[nodiscard]] bool evaluate(const QByteArray &code, const QString &name, int flags);
 
 	JSRuntime *_rt = nullptr;
 	JSContext *_ctx = nullptr;
