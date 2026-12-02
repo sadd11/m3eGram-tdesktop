@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400..700&amp;display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded&amp;icon_names=blur_on,check,computer,download,extension,forum,terminal&amp;display=block">
-  <link rel="stylesheet" href="style.css?v=wallpaper-drag-1">
-  <script src="site.js?v=wallpaper-drag-1" defer></script>
+  <link rel="stylesheet" href="style.css?v=plugins-egg-1">
+  <script src="site.js?v=plugins-egg-1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -83,7 +83,7 @@
           <p>Set the effect for the message field, pinned messages, and group topics.</p>
         </article>
         <article class="feature">
-          <span class="feature-icon symbol" aria-hidden="true">extension</span>
+          <button class="feature-icon plugins-icon" id="plugins-icon" type="button" aria-label="Plugins icon"><span class="symbol" aria-hidden="true">extension</span></button>
           <h3>Plugins</h3>
           <p>Install plugins from a file and manage them in WafGram Settings.</p>
         </article>
@@ -114,5 +114,11 @@
     <p>WafGram is an unofficial Telegram Desktop fork.</p>
     <a class="text-link" href="https://github.com/wafuv/WafGram">Source code</a>
   </footer>
+  <dialog class="plugins-egg" id="plugins-egg" aria-label="Easter egg">
+    <img alt="Easter egg image">
+    <form method="dialog">
+      <button class="button quiet" autofocus>Close</button>
+    </form>
+  </dialog>
 </body>
 </html>

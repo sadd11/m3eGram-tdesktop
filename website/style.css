@@ -347,6 +347,21 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
 }
 .feature:nth-child(2) .feature-icon { color: var(--on-secondary-container); background: var(--secondary-container); border-radius: var(--radius-full); }
 .feature:nth-child(3) .feature-icon { color: var(--on-tertiary-container); background: var(--tertiary-container); }
+.plugins-icon { border: 0; padding: 0; cursor: pointer; }
+.feature .plugins-icon:hover { background: color-mix(in srgb, var(--tertiary-container), var(--on-tertiary-container) 8%); }
+.plugins-egg {
+  max-width: calc(100% - 2rem);
+  max-height: calc(100% - 2rem);
+  padding: 1rem;
+  border: 0;
+  border-radius: var(--radius-extra-large);
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.plugins-egg::backdrop { background: #000a; }
+.plugins-egg img { max-width: 100%; max-height: 72vh; object-fit: contain; }
+.plugins-egg form { display: flex; justify-content: flex-end; margin-top: .5rem; }
+.plugins-egg button { background: var(--secondary-container); color: var(--on-secondary-container); border: 0; cursor: pointer; }
 .feature h3 { margin-top: 1rem; font-size: 1.375rem; line-height: 1.75rem; letter-spacing: 0; font-weight: 500; }
 .feature p, .downloads p { margin-top: .375rem; color: var(--on-surface-variant); }
 .downloads { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 2rem; padding: 2rem; border-radius: var(--radius-extra-large); background: var(--surface-container); }

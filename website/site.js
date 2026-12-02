@@ -1,3 +1,16 @@
+const pluginsIcon = document.querySelector('#plugins-icon');
+const pluginsEgg = document.querySelector('#plugins-egg');
+let pluginsClicks = 0;
+
+pluginsIcon.addEventListener('click', () => {
+  pluginsClicks += 1;
+  if (pluginsClicks === 20) {
+    pluginsClicks = 0;
+    pluginsEgg.querySelector('img').src = 'https://i.ibb.co/m10J9Dc/image.png';
+    pluginsEgg.showModal();
+  }
+});
+
 const demo = document.querySelector('#demo');
 const glassToggle = document.querySelector('#glass-toggle');
 
