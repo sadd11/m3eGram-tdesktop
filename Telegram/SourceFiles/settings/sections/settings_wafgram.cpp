@@ -130,34 +130,47 @@ void AddBrandHeader(SectionBuilder &builder) {
 	builder.add([](const WidgetContext &ctx) {
 		auto header = object_ptr<Ui::RpWidget>(ctx.container);
 		const auto raw = header.data();
-		raw->resize(raw->width(), style::ConvertScale(96));
+		raw->resize(raw->width(), st::settingsM3eHeaderHeight);
 		const auto version = currentVersionShortText();
 		raw->paintOn([=, icon = QIcon(u":/gui/art/wafgram_icon.png"_q)](
 				QPainter &p) {
-			const auto side = style::ConvertScale(52);
-			const auto gap = style::ConvertScale(16);
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::dialogsBgActive);
+			p.drawRoundedRect(
+				raw->rect(),
+				st::settingsM3eHeaderRadius,
+				st::settingsM3eHeaderRadius);
+			const auto side = st::settingsM3eHeaderIconSize;
+			const auto padding = st::settingsM3eHeaderPadding;
+			const auto gap = st::settingsM3eHeaderGap;
 			const auto top = (raw->height() - side) / 2;
-			icon.paint(&p, style::rtlrect(0, top, side, side, raw->width()));
+			icon.paint(&p, style::rtlrect(
+				padding, top, side, side, raw->width()));
 
-			const auto textLeft = side + gap;
-			const auto textWidth = std::max(0, raw->width() - textLeft);
+			const auto textLeft = padding + side + gap;
+			const auto textWidth = std::max(0, raw->width() - textLeft - padding);
 			const auto align = Qt::AlignVCenter
 				| (style::RightToLeft() ? Qt::AlignRight : Qt::AlignLeft);
-			const auto half = side / 2;
-			p.setFont(st::semiboldFont->f);
-			p.setPen(st::windowFg);
+			const auto titleHeight = st::settingsM3eHeaderTitleHeight;
+			p.setFont(st::settingsM3eHeaderTitleFont->f);
+			p.setPen(st::dialogsNameFgActive);
 			p.drawText(
 				style::rtlrect(
-					textLeft, top, textWidth, half, raw->width()),
+					textLeft, top, textWidth, titleHeight, raw->width()),
 				align,
-				u"WafGram"_q);
+				st::settingsM3eHeaderTitleFont->elided(u"WafGram"_q, textWidth));
 			p.setFont(st::normalFont->f);
-			p.setPen(st::windowSubTextFg);
+			p.setPen(st::dialogsTextFgActive);
 			p.drawText(
 				style::rtlrect(
-					textLeft, top + half, textWidth, half, raw->width()),
+					textLeft,
+					top + titleHeight,
+					textWidth,
+					side - titleHeight,
+					raw->width()),
 				align,
-				version);
+				st::normalFont->elided(version, textWidth));
 		});
 		return SectionBuilder::WidgetToAdd{
 			.widget = std::move(header),

@@ -20,9 +20,16 @@ settingsM3eCardButton: SettingsButton(settingsButton) {
 	textBg: transparent;
 }
 
-settingsM3eCardRadius: 20px;
-settingsM3eCardMargin: margins(16px, 3px, 16px, 7px);
-settingsM3eHeaderMargin: margins(28px, 2px, 28px, 6px);
+settingsM3eCardRadius: expressiveShapeLarge;
+settingsM3eCardMargin: margins(16px, 4px, 16px, 8px);
+settingsM3eHeaderMargin: margins(16px, 8px, 16px, 12px);
+settingsM3eHeaderRadius: expressiveShapeExtraLargeIncreased;
+settingsM3eHeaderHeight: 116px;
+settingsM3eHeaderIconSize: 56px;
+settingsM3eHeaderPadding: 20px;
+settingsM3eHeaderGap: 16px;
+settingsM3eHeaderTitleHeight: 30px;
+settingsM3eHeaderTitleFont: font(22px semibold);
 
 settingsButtonRightLabelSpoiler: SettingsButton(settingsButton) {
 	rightLabel: FlatLabel(defaultSettingsRightLabel) {

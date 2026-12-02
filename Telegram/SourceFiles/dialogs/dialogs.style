@@ -90,9 +90,9 @@ dialogsDateSkip: 5px;
 
 dialogsRowHeight: 62px;
 // WafGram (M3 Expressive): active / hovered chat is a rounded "pill".
-dialogsRowPillRadius: expressiveShapeLargeIncreased;
+dialogsRowPillRadius: expressiveShapeLarge;
 dialogsRowContainerRadius: expressiveShapeMedium;
-dialogsRowActiveRadius: expressiveShapeExtraLarge;
+dialogsRowActiveRadius: expressiveShapeExtraLargeIncreased;
 dialogsRowPillSkip: point(4px, 2px);
 dialogsFilterPadding: point(7px, 7px);
 dialogsFilterSkip: 4px;

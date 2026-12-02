@@ -7,6 +7,9 @@
     <file alias="art/affiliate_logo.png">../../art/affiliate_logo.png</file>
     <file alias="art/logo_256.png">../../art/logo_256.png</file>
     <file alias="art/wafgram_icon.png">../../art/icon64@2x.png</file>
+    <file alias="fonts/GoogleSans.ttf">../../fonts/google_sans/GoogleSans.ttf</file>
+    <file alias="fonts/GoogleSans-Italic.ttf">../../fonts/google_sans/GoogleSans-Italic.ttf</file>
+    <file alias="licenses/google-sans-ofl.txt">../../fonts/google_sans/OFL.txt</file>
     <file alias="lang/wafgram_ru.strings">../../langs/wafgram_ru.strings</file>
     <file alias="art/logo_256_no_margin.png">../../art/logo_256_no_margin.png</file>
     <file alias="art/themeimage.jpg">../../art/themeimage.jpg</file>
