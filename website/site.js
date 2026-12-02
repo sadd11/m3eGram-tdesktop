@@ -103,28 +103,70 @@ function sizeCanvas(canvas, width, height) {
   }
 }
 
-function paintWallpaper(ctx, width, height, palette, density) {
-  const shiftX = wallpaperShift.x * density;
-  const shiftY = wallpaperShift.y * density;
-  const gradient = ctx.createLinearGradient(shiftX, height + shiftY, width + shiftX, shiftY);
-  gradient.addColorStop(0, palette.getPropertyValue('--paper-shadow').trim());
-  gradient.addColorStop(.55, palette.getPropertyValue('--paper').trim());
-  gradient.addColorStop(1, palette.getPropertyValue('--paper-light').trim());
+let wallpaperPattern;
+
+function buildWallpaperTile(width, height, [shadow, paper, light]) {
+  const tile = document.createElement('canvas');
+  sizeCanvas(tile, width, height);
+  const ctx = tile.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, width, 0);
+  for (const [position, color] of [[0, shadow], [.25, paper], [.5, light], [.75, paper], [1, shadow]]) {
+    gradient.addColorStop(position, color);
+  }
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
-  for (let i = -8; i < 12; i++) {
-    const offset = i * height * .16 + shiftY;
+  const tint = ctx.createLinearGradient(0, 0, 0, height);
+  tint.addColorStop(0, '#243d6400');
+  tint.addColorStop(.5, '#243d6438');
+  tint.addColorStop(1, '#243d6400');
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, width, height);
+
+  // Twelve rows preserve both the alternating colors and every third thick stroke.
+  const rows = 12;
+  const segments = 120;
+  for (let row = -3; row <= rows + 3; row++) {
     ctx.beginPath();
-    ctx.moveTo(-width * .5 + shiftX, height * .31 + offset);
-    ctx.bezierCurveTo(
-      width * .22 + shiftX, height * .08 + offset,
-      width * .55 + shiftX, height * .97 + offset,
-      width * 1.5 + shiftX, height * .21 + offset);
-    ctx.lineWidth = height * (i % 3 === 0 ? .036 : .009);
-    ctx.strokeStyle = i % 2 === 0 ? '#ffffff87' : '#263e6856';
+    for (let step = -1; step <= segments + 1; step++) {
+      const x = step / segments;
+      const phase = x * Math.PI * 2;
+      const wave = .12 * Math.sin(phase) + .035 * Math.sin(2 * phase);
+      const y = (row / rows + wave) * height;
+      if (step === -1) {
+        ctx.moveTo(x * width, y);
+      } else {
+        ctx.lineTo(x * width, y);
+      }
+    }
+    ctx.lineWidth = height * (row % 3 === 0 ? .018 : .0045);
+    ctx.strokeStyle = row % 2 === 0 ? '#ffffff87' : '#263e6856';
     ctx.stroke();
   }
+  return tile;
+}
+
+function paintWallpaper(ctx, width, height, palette, density) {
+  const colors = ['--paper-shadow', '--paper', '--paper-light']
+    .map(name => palette.getPropertyValue(name).trim());
+  const tileWidth = width * 2;
+  const tileHeight = height * 2;
+  const key = [tileWidth, tileHeight, ...colors].join('/');
+  if (wallpaperPattern?.key !== key) {
+    wallpaperPattern = {
+      key,
+      fill: ctx.createPattern(buildWallpaperTile(tileWidth, tileHeight, colors), 'repeat'),
+    };
+  }
+
+  // Wrap the drawing phase while the drag position continues across tile boundaries.
+  const x = wallpaperShift.x * density % tileWidth;
+  const y = wallpaperShift.y * density % tileHeight;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = wallpaperPattern.fill;
+  ctx.fillRect(-x, -y, width, height);
+  ctx.restore();
 }
 
 function paintLens(lens, wallpaper, wallWidth, wallHeight, wallRect, density) {
@@ -222,13 +264,9 @@ if ('ResizeObserver' in window) {
 }
 
 function setWallpaperPosition(x, y) {
-  const limitX = wall.clientWidth * .4;
-  const limitY = wall.clientHeight * .5;
-  const nextX = Math.max(-limitX, Math.min(limitX, x));
-  const nextY = Math.max(-limitY, Math.min(limitY, y));
-  if (nextX !== wallpaperShift.x || nextY !== wallpaperShift.y) {
-    wallpaperShift.x = nextX;
-    wallpaperShift.y = nextY;
+  if (x !== wallpaperShift.x || y !== wallpaperShift.y) {
+    wallpaperShift.x = x;
+    wallpaperShift.y = y;
     requestLensRender();
   }
 }
@@ -287,8 +325,5 @@ wall.addEventListener('keydown', event => {
   event.preventDefault();
 });
 
-window.addEventListener('resize', () => {
-  setWallpaperPosition(wallpaperShift.x, wallpaperShift.y);
-  requestLensRender();
-});
+window.addEventListener('resize', requestLensRender);
 requestLensRender();
