@@ -144,10 +144,15 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
   padding-inline: 1.5rem;
   color: var(--on-primary);
   background: var(--primary);
+  border-radius: var(--radius-extra-large);
   -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--fast-effects), border-radius var(--fast-spatial);
 }
 .button.primary:hover { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
-.button.primary:active { background: color-mix(in srgb, var(--primary), var(--on-primary) 12%); }
+.button.primary:active {
+  background: color-mix(in srgb, var(--primary), var(--on-primary) 12%);
+  border-radius: var(--radius-large);
+}
 .button.quiet:hover { background: color-mix(in srgb, var(--primary-container), var(--on-primary-container) 8%); }
 
 .stage {
