@@ -45,9 +45,36 @@ async function updateBuildLink(link) {
   }
 }
 
-for (const link of document.querySelectorAll('[data-workflow]')) {
-  updateBuildLink(link);
+async function updateDownloadLinks() {
+  const links = [...document.querySelectorAll('[data-release-asset]')];
+  try {
+    const result = await fetch('https://api.github.com/repos/' + repository + '/releases/latest');
+    if (result.ok) {
+      const { assets } = await result.json();
+      const available = new Set(assets.filter(asset => asset.state === 'uploaded').map(asset => asset.name));
+      if (links.every(link => available.has(link.dataset.releaseAsset))) {
+        const release = 'https://github.com/' + repository + '/releases/latest';
+        for (const link of links) {
+          link.href = release + '/download/' + link.dataset.releaseAsset;
+          link.querySelector('.platform-action').textContent = 'Download';
+        }
+        document.querySelector('#download-help').textContent = 'Choose the package for your platform.';
+        const history = document.querySelector('#download-history');
+        history.href = release;
+        history.textContent = 'View release';
+        return;
+      }
+    }
+  } catch {
+    // Leave the workflow links available if the release lookup fails.
+  }
+
+  for (const link of links) {
+    updateBuildLink(link);
+  }
 }
+
+updateDownloadLinks();
 
 const wall = demo.querySelector('.preview-wallpaper');
 const wallCanvas = demo.querySelector('.wallpaper-art');

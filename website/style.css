@@ -146,12 +146,12 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
   background: var(--primary);
   border-radius: var(--radius-extra-large);
   -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--fast-effects), border-radius var(--fast-spatial);
+  transition: background-color var(--fast-effects), border-radius 200ms cubic-bezier(.2, 0, 0, 1);
 }
 .button.primary:hover { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
 .button.primary:active {
   background: color-mix(in srgb, var(--primary), var(--on-primary) 12%);
-  border-radius: var(--radius-large);
+  border-radius: var(--radius-medium);
 }
 .button.quiet:hover { background: color-mix(in srgb, var(--primary-container), var(--on-primary-container) 8%); }
 
