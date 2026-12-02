@@ -51,7 +51,7 @@ rpl::producer<TextWithEntities> Text2() {
 		lt_github_link,
 		rpl::single(tr::link(
 			"GitHub",
-			"https://github.com/wafuv/m3eGram-tdesktop")),
+			"https://github.com/wafuv/WafGram")),
 		tr::marked);
 }
 

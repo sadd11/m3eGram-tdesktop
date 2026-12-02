@@ -17,7 +17,7 @@ for (const input of demo.querySelectorAll('input[name="palette"]')) {
   });
 }
 
-const repository = 'wafuv/m3eGram-tdesktop';
+const repository = 'wafuv/WafGram';
 
 async function updateBuildLink(link) {
   const workflow = link.dataset.workflow;

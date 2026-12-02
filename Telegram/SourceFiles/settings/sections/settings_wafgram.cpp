@@ -585,7 +585,7 @@ const auto kHome = BuildHelper({
 	builder.addSubsectionTitle(tr::lng_m3e_links());
 	AddCard(builder, [](auto card, const auto &) {
 		AddWebLink(card, tr::lng_m3e_source(),
-			QUrl(u"https://github.com/wafuv/m3eGram-tdesktop"_q),
+			QUrl(u"https://github.com/wafuv/WafGram"_q),
 			st::menuIconLink);
 	});
 	builder.addSkip();
@@ -731,10 +731,10 @@ const auto kOther = BuildHelper({
 	builder.addSkip();
 	AddCard(builder, [](auto card, const auto &) {
 		AddWebLink(card, tr::lng_m3e_builds(),
-			QUrl(u"https://github.com/wafuv/m3eGram-tdesktop/actions"_q),
+			QUrl(u"https://github.com/wafuv/WafGram/actions"_q),
 			st::menuIconDevices);
 		AddWebLink(card, tr::lng_m3e_issues(),
-			QUrl(u"https://github.com/wafuv/m3eGram-tdesktop/issues"_q),
+			QUrl(u"https://github.com/wafuv/WafGram/issues"_q),
 			st::menuIconLink);
 	});
 	builder.addSkip();
