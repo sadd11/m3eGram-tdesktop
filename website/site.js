@@ -5,12 +5,14 @@ glassToggle.addEventListener('click', () => {
   const active = glassToggle.getAttribute('aria-checked') !== 'true';
   glassToggle.setAttribute('aria-checked', String(active));
   demo.dataset.glass = active ? 'on' : 'off';
+  requestLensRender();
 });
 
 for (const input of demo.querySelectorAll('input[name="palette"]')) {
   input.addEventListener('change', () => {
     if (input.checked) {
       demo.dataset.palette = input.value;
+      requestLensRender();
     }
   });
 }
@@ -46,3 +48,134 @@ async function updateBuildLink(link) {
 for (const link of document.querySelectorAll('[data-workflow]')) {
   updateBuildLink(link);
 }
+
+const wall = demo.querySelector('.preview-wallpaper');
+const wallCanvas = demo.querySelector('.wallpaper-art');
+const lenses = [...demo.querySelectorAll('.lens')];
+let lensFrame = 0;
+
+function sizeCanvas(canvas, width, height) {
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+}
+
+function paintWallpaper(ctx, width, height, palette) {
+  const gradient = ctx.createLinearGradient(0, height, width, 0);
+  gradient.addColorStop(0, palette.getPropertyValue('--paper-shadow').trim());
+  gradient.addColorStop(.55, palette.getPropertyValue('--paper').trim());
+  gradient.addColorStop(1, palette.getPropertyValue('--paper-light').trim());
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+
+  for (let i = -2; i < 11; i++) {
+    const offset = i * height * .16;
+    ctx.beginPath();
+    ctx.moveTo(-width * .08, height * .31 + offset);
+    ctx.bezierCurveTo(
+      width * .22, height * .08 + offset,
+      width * .55, height * .97 + offset,
+      width * 1.09, height * .21 + offset);
+    ctx.lineWidth = height * (i % 3 === 0 ? .036 : .009);
+    ctx.strokeStyle = i % 2 === 0 ? '#ffffff87' : '#263e6856';
+    ctx.stroke();
+  }
+}
+
+function paintLens(lens, wallpaper, wallWidth, wallHeight, wallRect, density) {
+  const rect = lens.getBoundingClientRect();
+  const width = Math.max(1, Math.round(rect.width * density));
+  const height = Math.max(1, Math.round(rect.height * density));
+  sizeCanvas(lens, width, height);
+  const ctx = lens.getContext('2d');
+  const output = ctx.createImageData(width, height);
+  const sourceX = (rect.left - wallRect.left) * density;
+  const sourceY = (rect.top - wallRect.top) * density;
+  const radius = Math.min(19 * density, width / 2, height / 2);
+  const inset = 9 * density;
+  const outgoing = lens.parentElement.classList.contains('outgoing');
+  const tint = outgoing ? [235, 244, 255] : [12, 24, 50];
+  const tintAmount = outgoing ? .5 : .57;
+
+  const sample = (x, y, channel) => {
+    const px = Math.min(wallWidth - 1, Math.max(0, Math.round(x)));
+    const py = Math.min(wallHeight - 1, Math.max(0, Math.round(y)));
+    return wallpaper[(py * wallWidth + px) * 4 + channel];
+  };
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      // The signed distance to the rounded rim gives an outward surface normal.
+      const dx = x - Math.max(radius, Math.min(width - radius, x));
+      const dy = y - Math.max(radius, Math.min(height - radius, y));
+      const length = Math.hypot(dx, dy);
+      const rim = 1 - Math.min(1, Math.max(0, radius - length) / inset);
+      const nx = length ? dx / length : 0;
+      const ny = length ? dy / length : 0;
+      const bend = (1.5 + 13 * rim ** 1.6) * density;
+      const sourceU = sourceX + x - nx * bend;
+      const sourceV = sourceY + y - ny * bend;
+      const lightDirection = -(nx * .55 + ny * .83);
+      const sheen = 66 * Math.max(0, lightDirection) * rim ** 3;
+      const shade = 30 * Math.max(0, -lightDirection) * rim ** 2;
+      const pixel = (y * width + x) * 4;
+
+      for (let channel = 0; channel < 3; channel++) {
+        const dispersion = (channel - 1) * rim * density;
+        const u = sourceU - nx * dispersion;
+        const v = sourceV - ny * dispersion;
+        const scene = (sample(u, v, channel) * 2
+          + sample(u - density, v, channel)
+          + sample(u + density, v, channel)) / 4;
+        output.data[pixel + channel] = scene * (1 - tintAmount)
+          + tint[channel] * tintAmount + sheen - shade;
+      }
+      output.data[pixel + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(output, 0, 0);
+}
+
+function requestLensRender() {
+  if (lensFrame) {
+    return;
+  }
+  lensFrame = requestAnimationFrame(() => {
+    lensFrame = 0;
+    const rect = wall.getBoundingClientRect();
+    const density = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.round(rect.width * density);
+    const height = Math.round(rect.height * density);
+    const ctx = wallCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx || !width || !height) {
+      return;
+    }
+    sizeCanvas(wallCanvas, width, height);
+    paintWallpaper(ctx, width, height, getComputedStyle(demo));
+    if (demo.dataset.glass === 'on') {
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      demo.dataset.rendered = 'true';
+      for (const lens of lenses) {
+        paintLens(lens, pixels, width, height, rect, density);
+      }
+    }
+  });
+}
+
+if ('ResizeObserver' in window) {
+  const top = document.querySelector('.top');
+  const observer = new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--header-height', top.offsetHeight + 'px');
+    requestLensRender();
+  });
+  observer.observe(top);
+  observer.observe(wall);
+  for (const bubble of wall.querySelectorAll('.bubble')) {
+    observer.observe(bubble);
+  }
+}
+
+window.addEventListener('resize', requestLensRender);
+requestLensRender();
