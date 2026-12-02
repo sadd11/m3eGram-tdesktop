@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "platform/win/tray_win.h"
 
+#include "platform/platform_specific.h"
+
 #include "base/invoke_queued.h"
 #include "base/qt_signal_producer.h"
 #include "core/application.h"
@@ -107,7 +109,6 @@ bool DarkTasbarValueValid/* = false*/;
 		bool smallIcon,
 		bool monochrome) {
 	static auto ScaledLogo = base::flat_map<int, QImage>();
-	static auto ScaledLogoNoMargin = base::flat_map<int, QImage>();
 	static auto ScaledLogoDark = base::flat_map<int, QImage>();
 	static auto ScaledLogoLight = base::flat_map<int, QImage>();
 
@@ -116,8 +117,6 @@ bool DarkTasbarValueValid/* = false*/;
 		? (*darkMode
 			? ScaledLogoDark
 			: ScaledLogoLight)
-		: smallIcon
-		? ScaledLogoNoMargin
 		: ScaledLogo;
 
 	auto result = [&] {
@@ -128,10 +127,8 @@ bool DarkTasbarValueValid/* = false*/;
 		}
 		return scaled.emplace(
 			args.size,
-			(smallIcon
-				? Window::LogoNoMargin()
-				: Window::Logo()
-			).scaledToWidth(args.size, Qt::SmoothTransformation)
+			Platform::DefaultApplicationIcon().scaledToWidth(
+				args.size, Qt::SmoothTransformation)
 		).first->second;
 	}();
 	if ((!monochrome || !darkMode) && supportMode) {

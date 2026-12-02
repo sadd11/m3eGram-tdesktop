@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include <propvarutil.h>
 #include <propkey.h>
+#include <string_view>
 
 namespace Platform {
 namespace AppUserModelId {
@@ -27,9 +28,37 @@ const PROPERTYKEY pkey_AppUserModel_ToastActivator = { { 0x9F4C2855, 0x9F79, 0x4
 
 #ifdef OS_WIN_STORE
 const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop.Store";
+const auto StandaloneShortcut = u"Telegram.lnk"_q;
+const auto AlphaShortcut = u"TelegramAlpha.lnk"_q;
 #else // OS_WIN_STORE
-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop";
+const WCHAR AppUserModelIdBase[] = L"WafGram.WafGramDesktop";
+constexpr auto LegacyAppUserModelId = std::wstring_view(L"Telegram.TelegramDesktop");
+const auto StandaloneShortcut = u"WafGram.lnk"_q;
+const auto AlphaShortcut = u"WafGramAlpha.lnk"_q;
 #endif // OS_WIN_STORE
+
+[[nodiscard]] bool IsLegacyAppId(std::wstring_view id) {
+#ifndef OS_WIN_STORE
+	return id == LegacyAppUserModelId
+		|| (id.starts_with(LegacyAppUserModelId)
+			&& id[LegacyAppUserModelId.size()] == L'.');
+#else // OS_WIN_STORE
+	return false;
+#endif // OS_WIN_STORE
+}
+
+[[nodiscard]] bool RefreshShortcutIcon(IShellLink *link) {
+	const auto &exe = MyExecutablePath();
+	WCHAR iconPath[kMaxFileLen] = {};
+	int iconIndex = 0;
+	if (SUCCEEDED(link->GetIconLocation(iconPath, kMaxFileLen, &iconIndex))
+		&& iconIndex == 0
+		&& CompareStringOrdinal(
+			iconPath, -1, exe.c_str(), -1, TRUE) == CSTR_EQUAL) {
+		return false;
+	}
+	return SUCCEEDED(link->SetIconLocation(exe.c_str(), 0));
+}
 
 [[nodiscard]] QString PinnedIconsPath() {
 	WCHAR wstrPath[kMaxFileLen] = {};
@@ -98,6 +127,9 @@ void CheckPinned() {
 	});
 
 	const auto path = PinnedIconsPath();
+	if (path.isEmpty()) {
+		return;
+	}
 	const auto native = QDir::toNativeSeparators(path).toStdWString();
 
 	const auto srcid = MyExecutablePathId();
@@ -118,6 +150,7 @@ void CheckPinned() {
 		LOG(("Init Error: could not find files in pinned folder"));
 		return;
 	}
+	const auto findGuard = gsl::finally([&] { FindClose(findHandle); });
 	do {
 		std::wstring fname = native + findData.cFileName;
 		LOG(("Checking %1").arg(QString::fromStdWString(fname)));
@@ -143,50 +176,51 @@ void CheckPinned() {
 			auto hr = persistFile->Load(fname.c_str(), STGM_READWRITE);
 			if (!SUCCEEDED(hr)) continue;
 
-			WCHAR dst[MAX_PATH] = { 0 };
-			hr = shellLink->GetPath(dst, MAX_PATH, nullptr, 0);
+			WCHAR dst[kMaxFileLen] = {};
+			hr = shellLink->GetPath(dst, kMaxFileLen, nullptr, 0);
 			if (!SUCCEEDED(hr)) continue;
 
-			if (GetUniqueFileId(dst) == srcid) {
-				auto propertyStore = shellLink.try_as<IPropertyStore>();
-				if (!propertyStore) {
-					return;
-				}
+			if (GetUniqueFileId(dst) != srcid) {
+			continue;
+		}
+		auto propertyStore = shellLink.try_as<IPropertyStore>();
+		if (!propertyStore) {
+			continue;
+		}
 
-				PROPVARIANT appIdPropVar;
-				hr = propertyStore->GetValue(Key(), &appIdPropVar);
-				if (!SUCCEEDED(hr)) return;
-				LOG(("Reading..."));
-				WCHAR already[MAX_PATH];
-				hr = PropVariantToString(appIdPropVar, already, MAX_PATH);
-				if (SUCCEEDED(hr)) {
-					if (Id() == already) {
-						LOG(("Already!"));
-						PropVariantClear(&appIdPropVar);
-						return;
-					}
-				}
-				if (appIdPropVar.vt != VT_EMPTY) {
-					PropVariantClear(&appIdPropVar);
-					return;
-				}
-				PropVariantClear(&appIdPropVar);
+		PROPVARIANT appIdPropVar{};
+		hr = propertyStore->GetValue(Key(), &appIdPropVar);
+		if (!SUCCEEDED(hr)) {
+			continue;
+		}
+		WCHAR already[MAX_PATH] = {};
+		const auto hasId = SUCCEEDED(
+			PropVariantToString(appIdPropVar, already, MAX_PATH));
+		const auto idMatches = hasId && (Id() == already);
+		const auto canMigrate = (appIdPropVar.vt == VT_EMPTY)
+			|| (hasId && IsLegacyAppId(already));
+		PropVariantClear(&appIdPropVar);
+		if (!idMatches && !canMigrate) {
+			continue;
+		}
 
-				hr = InitPropVariantFromString(Id().c_str(), &appIdPropVar);
-				if (!SUCCEEDED(hr)) return;
-
-				hr = propertyStore->SetValue(Key(), appIdPropVar);
-				PropVariantClear(&appIdPropVar);
-				if (!SUCCEEDED(hr)) return;
-
-				hr = propertyStore->Commit();
-				if (!SUCCEEDED(hr)) return;
-
-				if (persistFile->IsDirty() == S_OK) {
-					persistFile->Save(fname.c_str(), TRUE);
-				}
-				return;
+		if (!idMatches) {
+			hr = InitPropVariantFromString(Id().c_str(), &appIdPropVar);
+			if (!SUCCEEDED(hr)) {
+				continue;
 			}
+			hr = propertyStore->SetValue(Key(), appIdPropVar);
+			PropVariantClear(&appIdPropVar);
+			if (!SUCCEEDED(hr) || !SUCCEEDED(propertyStore->Commit())) {
+				continue;
+			}
+		}
+		const auto iconChanged = RefreshShortcutIcon(shellLink.get());
+		if ((!idMatches || iconChanged)
+			&& SUCCEEDED(persistFile->Save(fname.c_str(), TRUE))
+			&& Dlls::SHChangeNotify) {
+			Dlls::SHChangeNotify(
+				SHCNE_UPDATEITEM, SHCNF_PATHW, fname.c_str(), nullptr);
 		}
 	} while (FindNextFile(findHandle, &findData));
 	DWORD errorCode = GetLastError();
@@ -194,7 +228,6 @@ void CheckPinned() {
 		LOG(("Init Error: could not find some files in pinned folder"));
 		return;
 	}
-	FindClose(findHandle);
 }
 
 QString systemShortcutPath() {
@@ -213,7 +246,7 @@ void CleanupShortcut() {
 		return;
 	}
 
-	QString path = systemShortcutPath() + u"Telegram.lnk"_q;
+	QString path = systemShortcutPath() + StandaloneShortcut;
 	std::wstring p = QDir::toNativeSeparators(path).toStdWString();
 
 	DWORD attributes = GetFileAttributes(p.c_str());
@@ -292,7 +325,9 @@ bool validateShortcutAt(const QString &path) {
 	WCHAR already[MAX_PATH];
 	hr = PropVariantToString(appIdPropVar, already, MAX_PATH);
 	const auto good1 = SUCCEEDED(hr) && (Id() == already);
-	const auto bad1 = !good1 && (appIdPropVar.vt != VT_EMPTY);
+	const auto bad1 = !good1
+		&& (appIdPropVar.vt != VT_EMPTY)
+		&& (!SUCCEEDED(hr) || !IsLegacyAppId(already));
 	PropVariantClear(&appIdPropVar);
 
 	auto clsid = CLSID();
@@ -358,7 +393,7 @@ bool ValidateShortcut() {
 	}
 
 	if (cAlphaVersion()) {
-		path += u"TelegramAlpha.lnk"_q;
+		path += AlphaShortcut;
 		if (validateShortcutAt(path)) {
 			return true;
 		}
@@ -367,7 +402,7 @@ bool ValidateShortcut() {
 			return true;
 		}
 
-		path += u"Telegram.lnk"_q;
+		path += StandaloneShortcut;
 		if (validateShortcutAt(path)) {
 			return true;
 		}
@@ -380,6 +415,10 @@ bool ValidateShortcut() {
 	}
 
 	auto hr = shellLink->SetPath(MyExecutablePath().c_str());
+	if (!SUCCEEDED(hr)) {
+		return false;
+	}
+	hr = shellLink->SetIconLocation(MyExecutablePath().c_str(), 0);
 	if (!SUCCEEDED(hr)) {
 		return false;
 	}

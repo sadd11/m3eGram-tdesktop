@@ -392,6 +392,13 @@ void finish() {
 
 void SetApplicationIcon(const QIcon &icon) {
 	QApplication::setWindowIcon(icon);
+#ifndef OS_WIN_STORE
+	static const auto refreshScheduled = [] {
+		crl::on_main([] { AppUserModelId::CheckPinned(); });
+		return true;
+	}();
+	(void)refreshScheduled;
+#endif // !OS_WIN_STORE
 }
 
 QString SingleInstanceLocalServerName(const QString &hash) {
@@ -741,9 +748,11 @@ bool OpenSystemSettings(SystemSettingsType type) {
 }
 
 void NewVersionLaunched(int oldVersion) {
+#ifdef OS_WIN_STORE
 	if (oldVersion <= 4009009) {
 		AppUserModelId::CheckPinned();
 	}
+#endif // OS_WIN_STORE
 	if (oldVersion > 0 && oldVersion < 2008012) {
 		// Reset icons cache, because we've changed the application icon.
 		if (Dlls::SHChangeNotify) {
@@ -757,7 +766,8 @@ void NewVersionLaunched(int oldVersion) {
 }
 
 QImage DefaultApplicationIcon() {
-	return Window::Logo();
+	static const auto icon = QImage(u":/gui/art/wafgram_app_icon.png"_q);
+	return icon.isNull() ? Window::Logo() : icon;
 }
 
 QString LocalizedCurrencyName(

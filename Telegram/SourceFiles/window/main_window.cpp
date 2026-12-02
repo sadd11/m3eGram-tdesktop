@@ -223,8 +223,13 @@ QIcon CreateIcon(Main::Session *session, bool returnNullIfDefault) {
 		return supportIcon;
 	}
 
-	const auto officialIcon = QIcon(
-		Ui::PixmapFromImage(base::duplicate(Logo())));
+	const auto officialIcon = QIcon(Ui::PixmapFromImage(
+#ifdef Q_OS_WIN
+		Platform::DefaultApplicationIcon()
+#else // Q_OS_WIN
+		base::duplicate(Logo())
+#endif // Q_OS_WIN
+	));
 
 	if constexpr (!Platform::IsLinux()) {
 		return officialIcon;
