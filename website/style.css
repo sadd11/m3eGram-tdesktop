@@ -347,8 +347,13 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
 }
 .feature:nth-child(2) .feature-icon { color: var(--on-secondary-container); background: var(--secondary-container); border-radius: var(--radius-full); }
 .feature:nth-child(3) .feature-icon { color: var(--on-tertiary-container); background: var(--tertiary-container); }
-.plugins-icon { border: 0; padding: 0; cursor: pointer; }
-.feature .plugins-icon:hover { background: color-mix(in srgb, var(--tertiary-container), var(--on-tertiary-container) 8%); }
+.plugins-icon {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
 .plugins-egg {
   max-width: calc(100% - 2rem);
   max-height: calc(100% - 2rem);
