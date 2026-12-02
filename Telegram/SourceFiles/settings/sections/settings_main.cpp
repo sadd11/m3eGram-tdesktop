@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/controls/userpic_button.h"
 #include "ui/layers/generic_box.h"
 #include "ui/new_badges.h"
+#include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "ui/rect.h"
 #include "ui/text/format_values.h"
@@ -117,6 +118,9 @@ public:
 	[[nodiscard]] not_null<Ui::UserpicButton*> userpic() const {
 		return _userpic.data();
 	}
+
+protected:
+	void paintEvent(QPaintEvent *e) override;
 
 private:
 	void setupChildGeometry();
@@ -171,7 +175,7 @@ Cover::Cover(
 	Ui::UserpicButton::Role::OpenPhoto,
 	Ui::UserpicButton::Source::PeerPhoto,
 	st::infoProfileCover.photo)
-, _name(this, st::infoProfileCover.name)
+, _name(this, st::settingsAccountCardName)
 , _phone(this, st::defaultFlatLabel, st::popupMenuWithIcons)
 , _username(this, st::infoProfileMegagroupCover.status) {
 	_user->updateFull();
@@ -241,6 +245,15 @@ Cover::Cover(
 }
 
 Cover::~Cover() = default;
+
+void Cover::paintEvent(QPaintEvent *) {
+	auto p = Painter(this);
+	auto hq = PainterHighQualityEnabler(p);
+	p.setPen(Qt::NoPen);
+	p.setBrush(st::windowBgOver);
+	const auto card = rect().marginsRemoved(st::settingsCoverInsets);
+	p.drawRoundedRect(card, st::settingsCoverRadius, st::settingsCoverRadius);
+}
 
 void Cover::setupChildGeometry() {
 	using namespace rpl::mappers;
@@ -800,7 +813,6 @@ void Main::setupContent() {
 			.isPaused = isPaused,
 			.highlights = highlights,
 		});
-		builder.addDivider();
 		builder.addSkip();
 		BuildValidationSuggestions(builder);
 		BuildSectionButtons(builder);

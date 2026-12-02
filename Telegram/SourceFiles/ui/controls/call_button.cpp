@@ -16,10 +16,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_widgets.h"
 #include "styles/palette.h"
 
+#include <QtGui/QPainterPath>
+
 namespace Ui {
 namespace {
 
 constexpr auto kOuterBounceDuration = crl::time(100);
+
+[[nodiscard]] double ContainerRadius(int size) {
+	return std::min<double>(st::expressiveShapeMedium, size / 2.);
+}
 
 } // namespace
 
@@ -38,7 +44,8 @@ void CallButton::init() {
 
 	const auto size = QSize(_stFrom->bgSize, _stFrom->bgSize);
 	_bgMask = RippleAnimation::MaskByDrawer(size, false, [&](QPainter &p) {
-		p.drawEllipse(0, 0, size.width(), size.height());
+		const auto radius = ContainerRadius(size.width());
+		p.drawRoundedRect(QRect(QPoint(), size), radius, radius);
 		if (_corner) {
 			auto position = _corner->pos() - _stFrom->bgPosition;
 			p.setCompositionMode(QPainter::CompositionMode_Source);
@@ -179,7 +186,8 @@ void CallButton::paintEvent(QPaintEvent *e) {
 			p.setBrush(anim::brush(_stFrom->outerBg, _stTo->outerBg, _progress));
 		}
 		p.setPen(Qt::NoPen);
-		p.drawEllipse(outerRect);
+		const auto radius = ContainerRadius(_stFrom->bgSize) + outerPixels;
+		p.drawRoundedRect(outerRect, radius, radius);
 	}
 
 	if (_bgOverride) {
@@ -190,7 +198,8 @@ void CallButton::paintEvent(QPaintEvent *e) {
 		p.setBrush(*_bgOverride);
 
 		PainterHighQualityEnabler hq(p);
-		p.drawEllipse(QRect(_stFrom->bgPosition, QSize(s, s)));
+		const auto radius = ContainerRadius(s);
+		p.drawRoundedRect(QRect(bgPosition, QSize(s, s)), radius, radius);
 	} else if (paintFrom) {
 		p.drawPixmap(bgPosition, _bgFrom);
 	} else if (paintTo) {
@@ -230,11 +239,12 @@ void CallButton::paintEvent(QPaintEvent *e) {
 }
 
 bool CallButton::inBackground(QPoint point) const {
-	const auto radius = _stFrom->bgSize / 2.;
-	const auto center = QPointF(myrtlpoint(_stFrom->bgPosition))
-		+ QPointF(radius, radius);
-	const auto delta = QPointF(point) - center;
-	return (QPointF::dotProduct(delta, delta) <= radius * radius);
+	const auto size = _stFrom->bgSize;
+	const auto radius = ContainerRadius(size);
+	const auto bounds = QRectF(myrtlpoint(_stFrom->bgPosition), QSizeF(size, size));
+	auto shape = QPainterPath();
+	shape.addRoundedRect(bounds, radius, radius);
+	return shape.contains(point);
 }
 
 void CallButton::refreshOverState(QPoint point) {

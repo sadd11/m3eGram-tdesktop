@@ -12,7 +12,7 @@ using "boxes/boxes.style";
 
 settingsButton: SettingsButton(infoProfileButton) {
 	style: boxTextStyle;
-	padding: margins(60px, 10px, 22px, 10px);
+	padding: margins(60px, 12px, 22px, 12px);
 	iconLeft: 20px;
 }
 settingsButtonRightLabelSpoiler: SettingsButton(settingsButton) {
@@ -264,6 +264,13 @@ settingsCoverName: FlatLabel(defaultFlatLabel) {
 		font: font(17px semibold);
 	}
 }
+settingsAccountCardName: FlatLabel(defaultFlatLabel) {
+	maxHeight: 32px;
+	textFg: windowBoldFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(22px semibold);
+	}
+}
 settingsCoverStatus: FlatLabel(defaultFlatLabel) {
 	textFg: windowSubTextFg;
 }
@@ -429,16 +436,18 @@ websiteBigUserpic: UserpicButton(defaultUserpicButton) {
 	photoSize: 70px;
 }
 
-settingsPhotoLeft: 22px;
-settingsPhotoTop: 8px;
+settingsCoverInsets: margins(12px, 8px, 12px, 0px);
+settingsCoverRadius: expressiveShapeExtraLarge;
+settingsPhotoLeft: 28px;
+settingsPhotoTop: 24px;
 settingsPhotoBottom: 16px;
 settingsPhotoHighlightMargin: margins(-4px, -4px, -4px, -4px);
-settingsNameLeft: 112px;
-settingsNameTop: 12px;
+settingsNameLeft: 120px;
+settingsNameTop: 24px;
 settingsPhoneLeft: settingsNameLeft;
-settingsPhoneTop: 37px;
+settingsPhoneTop: 56px;
 settingsUsernameLeft: settingsNameLeft;
-settingsUsernameTop: 58px;
+settingsUsernameTop: 77px;
 settingsPeerToPeerSkip: 9px;
 
 settingsIconRadius: 12px;

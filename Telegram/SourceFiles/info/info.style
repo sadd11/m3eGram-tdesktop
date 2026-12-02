@@ -610,6 +610,9 @@ infoProfileToggleOver: Toggle(infoProfileToggle) {
 }
 infoProfileButton: SettingsButton(defaultSettingsButton) {
 	style: defaultTextStyle;
+	containerRadius: expressiveShapeMedium;
+	textBg: windowBgOver;
+	textBgOver: windowBgRipple;
 
 	padding: margins(79px, 10px, 8px, 8px);
 	iconLeft: 22px;
@@ -970,7 +973,7 @@ topBarInfo: IconButton(topBarSearch) {
 }
 topBarInfoActive: icon {{ "top_bar_profile", windowActiveTextFg }};
 topBarActionSkip: 10px;
-topBarActionButtonLargeRadius: 16px;
+topBarActionButtonLargeRadius: expressiveShapeLargeIncreased;
 
 topBarInfoButtonSize: size(52px, topBarHeight);
 topBarInfoButtonInnerSize: 42px;

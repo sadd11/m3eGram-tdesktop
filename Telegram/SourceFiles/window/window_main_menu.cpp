@@ -331,8 +331,6 @@ MainMenu::MainMenu(
 , _scroll(this, st::defaultSolidScroll)
 , _inner(_scroll->setOwnedWidget(
 	object_ptr<Ui::VerticalLayout>(_scroll.data())))
-, _topShadowSkip(_inner->add(
-	object_ptr<Ui::FixedHeightWidget>(_inner.get(), st::lineWidth)))
 , _accounts(_inner->add(object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
 	_inner.get(),
 	object_ptr<Ui::VerticalLayout>(_inner.get()))))
@@ -354,13 +352,6 @@ MainMenu::MainMenu(
 	setupAccounts();
 	setupArchive();
 	setupMenu();
-
-	const auto shadow = Ui::CreateChild<Ui::PlainShadow>(this);
-	widthValue(
-	) | rpl::on_next([=](int width) {
-		const auto line = st::lineWidth;
-		shadow->setGeometry(0, st::mainMenuCoverHeight - line, width, line);
-	}, shadow->lifetime());
 
 	_nightThemeSwitch.setCallback([this] {
 		Expects(_nightThemeToggle != nullptr);
@@ -835,8 +826,7 @@ void MainMenu::updateControlsGeometry() {
 		st::mainMenuCoverNameTop,
 		width(),
 		st::mainMenuCoverHeight - st::mainMenuCoverNameTop);
-	// Allow cover shadow over the scrolled content.
-	const auto top = st::mainMenuCoverHeight - st::lineWidth;
+	const auto top = st::mainMenuCoverHeight;
 	_scroll->setGeometry(0, top, width(), height() - top);
 	updateInnerControlsGeometry();
 }
@@ -905,6 +895,13 @@ void MainMenu::paintEvent(QPaintEvent *e) {
 
 	p.fillRect(clip, st::mainMenuBg);
 	if (cover.intersects(clip)) {
+		{
+			auto hq = PainterHighQualityEnabler(p);
+			p.setPen(Qt::NoPen);
+			p.setBrush(st::windowBgOver);
+			const auto card = cover.marginsRemoved(st::mainMenuCardInsets);
+			p.drawRoundedRect(card, st::mainMenuCardRadius, st::mainMenuCardRadius);
+		}
 		drawName(p);
 	}
 }

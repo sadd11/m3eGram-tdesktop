@@ -2793,46 +2793,59 @@ void MainWidget::updateControlsGeometry() {
 				width() - st::columnMinimalWidthMain);
 			_dialogs->setGeometryToLeft(0, 0, dialogsWidth, height());
 		}
+		const auto gapBudget = std::max(
+			0,
+			width() - dialogsWidth - thirdSectionWidth
+				- st::columnMinimalWidthMain);
+		const auto leftGap = _dialogs
+			? std::min(st::windowPaneGap, _thirdSection ? gapBudget / 2 : gapBudget)
+			: 0;
+		const auto rightGap = _thirdSection
+			? std::min(st::windowPaneGap, gapBudget - leftGap)
+			: 0;
 		if (_sideShadow) {
 			_sideShadow->setGeometryToLeft(
 				dialogsWidth,
 				shadowTop,
-				st::lineWidth,
+				std::max(st::lineWidth, leftGap),
 				shadowHeight);
 		}
 		if (_thirdShadow) {
+			const auto separatorWidth = std::max(st::lineWidth, rightGap);
 			_thirdShadow->setGeometryToLeft(
-				width() - thirdSectionWidth - st::lineWidth,
+				width() - thirdSectionWidth - separatorWidth,
 				shadowTop,
-				st::lineWidth,
+				separatorWidth,
 				shadowHeight);
 		}
+		const auto mainSectionLeft = dialogsWidth + leftGap;
 		const auto mainSectionWidth = width()
-			- dialogsWidth
-			- thirdSectionWidth;
+			- mainSectionLeft
+			- thirdSectionWidth
+			- rightGap;
 		if (_callTopBar) {
 			_callTopBar->resizeToWidth(mainSectionWidth);
-			_callTopBar->moveToLeft(dialogsWidth, 0);
+			_callTopBar->moveToLeft(mainSectionLeft, 0);
 		}
 		if (_exportTopBar) {
 			_exportTopBar->resizeToWidth(mainSectionWidth);
-			_exportTopBar->moveToLeft(dialogsWidth, _callTopBarHeight);
+			_exportTopBar->moveToLeft(mainSectionLeft, _callTopBarHeight);
 		}
 		if (_player) {
 			_player->resizeToWidth(mainSectionWidth);
 			_player->moveToLeft(
-				dialogsWidth,
+				mainSectionLeft,
 				_callTopBarHeight + _exportTopBarHeight);
 		}
 		_history->setGeometryWithTopMoved(QRect(
-			dialogsWidth,
+			mainSectionLeft,
 			mainSectionTop,
 			mainSectionWidth,
 			height() - mainSectionTop
 		), _contentScrollAddToY);
 		if (_hider) {
 			_hider->setGeometryToLeft(
-				dialogsWidth,
+				mainSectionLeft,
 				0,
 				mainSectionWidth,
 				height());
@@ -2871,7 +2884,7 @@ void MainWidget::refreshResizeAreas() {
 	if (!isOneColumn() && _dialogs) {
 		ensureFirstColumnResizeAreaCreated();
 		_firstColumnResizeArea->setGeometryToLeft(
-			_history->x(),
+			_dialogs->width(),
 			0,
 			st::historyResizeWidth,
 			height());

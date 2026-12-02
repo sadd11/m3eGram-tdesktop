@@ -1524,9 +1524,10 @@ defaultRecordBar: RecordBar {
 
 historySend: SendButton {
 	sendIconPosition: point(10px, 11px);
+	sendIconFillPadding: 8px;
 	inner: IconButton(historyAttach) {
-		icon: historySendIcon;
-		iconOver: historySendIconOver;
+		icon: icon {{ "chat/input_send", windowFgActive }};
+		iconOver: icon {{ "chat/input_send", windowFgActive }};
 	}
 	stars: RoundButton(defaultActiveButton) {
 		height: 28px;
@@ -1536,7 +1537,7 @@ historySend: SendButton {
 	}
 	recordSize: size(26px, 26px);
 	sendDisabledFg: historyComposeIconFg;
-	sendIconFg: historySendIconFg;
+	sendIconFg: windowFgActive;
 	stopSize: size(14px, 14px);
 	stopRadius: 3px;
 }
@@ -1655,7 +1656,7 @@ defaultChooseSendAs: ChooseSendAs {
 defaultComposeControls: ComposeControls {
 	bg: historyComposeAreaBg;
 	// m3eGram (M3 Expressive): full-pill message field (was 12px).
-	radius: 28px;
+	radius: expressiveShapeExtraLarge;
 	padding: margins(historySendRight, historySendPadding, historySendRight, historySendPadding);
 
 	field: historyComposeField;

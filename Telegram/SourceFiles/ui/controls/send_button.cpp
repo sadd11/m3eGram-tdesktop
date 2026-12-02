@@ -304,7 +304,9 @@ void SendButton::paintSend(QPainter &p, bool over) {
 		{
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
-			if (_state.fillBgOverride.isValid()) {
+			if (isDisabled()) {
+				p.setBrush(st::windowBgOver);
+			} else if (_state.fillBgOverride.isValid()) {
 				p.setBrush(_state.fillBgOverride);
 			} else {
 				p.setBrush(st::windowBgActive);

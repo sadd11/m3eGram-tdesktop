@@ -465,11 +465,12 @@ void PaintRow(
 	const auto thread = entry->asThread();
 	const auto sublist = entry->asSublist();
 
-	auto bg = context.active
+	const auto contained = !context.search && !context.narrow;
+	const auto bg = context.active
 		? st::dialogsBgActive
-		: context.selected
-		? st::dialogsBgOver
-		: context.currentBg;
+		: (context.selected && contained)
+		? st::dialogsRippleBg
+		: st::dialogsBgOver;
 	auto swipeTranslation = 0.;
 	auto swipeMirrored = false;
 	if (history
@@ -485,19 +486,21 @@ void PaintRow(
 		p.translate(swipeMirrored ? swipeTranslation : -swipeTranslation, 0);
 	}
 	p.fillRect(geometry, context.currentBg);
-	// m3eGram (M3 Expressive): rounded "pill" for active / hovered rows.
 	const auto pillSkip = st::dialogsRowPillSkip;
 	const auto pillRect = geometry.marginsRemoved(QMargins(
 		pillSkip.x(),
 		pillSkip.y(),
 		pillSkip.x(),
 		pillSkip.y()));
-	const auto pillRadius = st::dialogsRowPillRadius;
-	if (context.active || context.selected) {
-		const QBrush pillBrush = bg;
+	const auto pillRadius = context.active
+		? st::dialogsRowActiveRadius
+		: contained
+		? st::dialogsRowContainerRadius
+		: st::dialogsRowPillRadius;
+	if (contained || context.active || context.selected) {
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
-		p.setBrush(pillBrush);
+		p.setBrush(bg);
 		p.drawRoundedRect(pillRect, pillRadius, pillRadius);
 	}
 	if (!(flags & Flag::TopicJumpRipple)) {

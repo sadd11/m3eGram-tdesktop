@@ -34,6 +34,7 @@ windowShellUnavailablePadding: margins(24px, 24px, 24px, 24px);
 columnMinimalWidthLeft: 260px;
 columnMaximalWidthLeft: 540px;
 columnMinimalWidthMain: 380px;
+windowPaneGap: 8px;
 columnMinimalWidthThird: 292px;
 columnMaximalWidthThird: 392px;
 
@@ -113,6 +114,9 @@ mainMenuUserpic: UserpicButton(defaultUserpicButton) {
 }
 mainMenuButton: SettingsButton(defaultSettingsButton) {
 	style: semiboldTextStyle;
+	containerRadius: expressiveShapeMedium;
+	textBg: windowBgOver;
+	textBgOver: windowBgRipple;
 	padding: margins(61px, 11px, 20px, 9px);
 	toggleSkip: 19px;
 	iconLeft: 21px;

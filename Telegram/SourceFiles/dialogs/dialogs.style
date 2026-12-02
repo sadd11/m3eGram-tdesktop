@@ -90,7 +90,9 @@ dialogsDateSkip: 5px;
 
 dialogsRowHeight: 62px;
 // m3eGram (M3 Expressive): active / hovered chat is a rounded "pill".
-dialogsRowPillRadius: 20px;
+dialogsRowPillRadius: expressiveShapeLargeIncreased;
+dialogsRowContainerRadius: expressiveShapeMedium;
+dialogsRowActiveRadius: expressiveShapeExtraLarge;
 dialogsRowPillSkip: point(4px, 2px);
 dialogsFilterPadding: point(7px, 7px);
 dialogsFilterSkip: 4px;

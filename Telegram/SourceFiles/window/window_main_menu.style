@@ -8,7 +8,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 using "window/window.style";
 
 mainMenuWidth: 274px;
-mainMenuCoverHeight: 134px;
+mainMenuCoverHeight: 144px;
+mainMenuCardInsets: margins(12px, 8px, 12px, 4px);
+mainMenuCardRadius: expressiveShapeExtraLarge;
 mainMenuUserpicLeft: 24px;
 mainMenuUserpicTop: 20px;
 mainMenuCloudButton: IconButton {
@@ -50,4 +52,4 @@ mainMenuFooterLeft: 25px;
 mainMenuTelegramBottom: 38px;
 mainMenuVersionBottom: 17px;
 mainMenuToggleSize: 6px;
-mainMenuTogglePosition: point(30px, 30px);
+mainMenuTogglePosition: point(32px, 36px);

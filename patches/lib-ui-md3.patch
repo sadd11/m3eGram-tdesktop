@@ -2,7 +2,7 @@ diff --git a/ui/basic.style b/ui/basic.style
 index 28095c2..530bbbb 100644
 --- a/ui/basic.style
 +++ b/ui/basic.style
-@@ -104,8 +104,8 @@ linkCropLimit: 360px;
+@@ -104,8 +104,14 @@ linkCropLimit: 360px;
  linkFont: normalFont;
  linkFontOver: font(fsize underline);
  
@@ -10,6 +10,12 @@ index 28095c2..530bbbb 100644
 -roundRadiusSmall: 3px;
 +roundRadiusLarge: 16px;
 +roundRadiusSmall: 8px;
++
++expressiveShapeMedium: 12px;
++expressiveShapeLargeIncreased: 20px;
++expressiveShapeExtraLarge: 28px;
++sideBarIndicatorInsets: margins(4px, 2px, 4px, 2px);
++sideBarIconIndicatorSize: size(56px, 32px);
  
  dateRadius: roundRadiusLarge;
  
@@ -1236,44 +1242,42 @@ index b21d5c1..cea2aee 100644
  	not_null<QWidget*> target,
  	QRect rect,
 diff --git a/ui/widgets/buttons.cpp b/ui/widgets/buttons.cpp
-index bac6449..e4da937 100644
+index a9f44e9..cc9c2a2 100644
 --- a/ui/widgets/buttons.cpp
 +++ b/ui/widgets/buttons.cpp
-@@ -1006,7 +1006,37 @@ void SettingsButton::paintEvent(QPaintEvent *e) {
+@@ -1006,7 +1006,35 @@ void SettingsButton::paintEvent(QPaintEvent *e) {
  }
  
  void SettingsButton::paintBg(Painter &p, const QRect &rect, bool over) const {
 -	p.fillRect(rect, over ? _st.textBgOver : _st.textBg);
-+	p.fillRect(rect, _st.textBg);
-+	if (!over) {
-+		return;
++	const auto contained = (_st.containerRadius > 0);
++	if (!contained) {
++		p.fillRect(rect, _st.textBg);
++		if (!over) {
++			return;
++		}
 +	}
-+	// m3eGram (M3 Expressive): hovered row is a rounded "pill".
-+	const auto skip = st::settingsButtonPillSkip;
-+	const auto radius = st::settingsButtonPillRadius;
++	const auto inset = st::settingsButtonPillSkip;
++	const auto bounds = this->rect().adjusted(
++		inset.x(), inset.y(), -inset.x(), -inset.y());
++	const auto radius = contained
++		? _st.containerRadius
++		: st::settingsButtonPillRadius;
 +	auto hq = PainterHighQualityEnabler(p);
 +	p.setPen(Qt::NoPen);
-+	p.setBrush(_st.textBgOver);
-+	p.drawRoundedRect(
-+		QRect(
-+			skip.x(),
-+			skip.y(),
-+			width() - 2 * skip.x(),
-+			height() - 2 * skip.y()),
-+		radius,
-+		radius);
++	p.setBrush(over ? _st.textBgOver : _st.textBg);
++	p.drawRoundedRect(bounds, radius, radius);
 +}
 +
 +QImage SettingsButton::prepareRippleMask() const {
-+	const auto skip = st::settingsButtonPillSkip;
-+	const auto radius = st::settingsButtonPillRadius;
-+	const auto rect = QRect(
-+		skip.x(),
-+		skip.y(),
-+		width() - 2 * skip.x(),
-+		height() - 2 * skip.y());
++	const auto inset = st::settingsButtonPillSkip;
++	const auto bounds = rect().adjusted(
++		inset.x(), inset.y(), -inset.x(), -inset.y());
++	const auto radius = _st.containerRadius > 0
++		? _st.containerRadius
++		: st::settingsButtonPillRadius;
 +	return RippleAnimation::MaskByDrawer(size(), false, [&](QPainter &p) {
-+		p.drawRoundedRect(rect, radius, radius);
++		p.drawRoundedRect(bounds, radius, radius);
 +	});
  }
  
@@ -1460,26 +1464,36 @@ index db27772..a8e1a70 100644
  	if (const auto icon = (selected ? _iconOver : _icon)) {
  		icon->paint(p, _st.itemIconPosition, width());
 diff --git a/ui/widgets/side_bar_button.cpp b/ui/widgets/side_bar_button.cpp
-index 141fe0e..978a552 100644
+index 7633972..f85013c 100644
 --- a/ui/widgets/side_bar_button.cpp
 +++ b/ui/widgets/side_bar_button.cpp
-@@ -175,9 +175,26 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
+@@ -167,9 +167,35 @@ void SideBarButton::paintEvent(QPaintEvent *e) {
  	const auto clip = e->rect();
  
- 	const auto &bg = _active ? _st.textBgActive : _st.textBg;
+-	const auto &bg = _active ? _st.textBgActive : _st.textBg;
 -	p.fillRect(clip, bg);
 -
 -	RippleButton::paintRipple(p, 0, 0);
-+	// m3eGram (M3 Expressive): the sidebar is always filled with the plain
-+	// background, the active item is a rounded "pill" drawn on top of it.
++	const auto &bg = (_active && !_showIcon)
++		? _st.textBgActive
++		: _st.textBg;
 +	p.fillRect(clip, _st.textBg);
-+	const auto pillRect = QRectF(rect()).marginsRemoved(
-+		QMarginsF(4., 2., 4., 2.));
-+	const auto pillRadius = 16.;
++	const auto inset = st::sideBarIndicatorInsets;
++	const auto indicatorSize = st::sideBarIconIndicatorSize;
++	const auto pillRect = _showIcon
++		? QRectF(
++			(width() - indicatorSize.width()) / 2.,
++			iconTop() + (computeIcon().height() - indicatorSize.height()) / 2.,
++			indicatorSize.width(),
++			indicatorSize.height())
++		: QRectF(rect().marginsRemoved(inset));
++	const auto pillRadius = std::min<double>(
++		st::roundRadiusLarge,
++		pillRect.height() / 2.);
 +	if (_active) {
 +		auto hq = PainterHighQualityEnabler(p);
 +		p.setPen(Qt::NoPen);
-+		p.setBrush(bg);
++		p.setBrush(_st.textBgActive);
 +		p.drawRoundedRect(pillRect, pillRadius, pillRadius);
 +	}
 +	{
@@ -1497,6 +1511,9 @@ diff --git a/ui/widgets/widgets.style b/ui/widgets/widgets.style
 index 078cd86..80eb389 100644
 --- a/ui/widgets/widgets.style
 +++ b/ui/widgets/widgets.style
+@@ -560,1 +560,2 @@ SettingsButton {
++	containerRadius: pixels;
+ }
 @@ -714,7 +714,14 @@ defaultRippleAnimationBgOver: RippleAnimation(defaultRippleAnimation) {
  	color: windowBgOver;
  }

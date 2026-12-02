@@ -457,7 +457,7 @@ callRatingCommentTop: 8px;
 
 callRateWidth: 300px;
 callRateHeight: 152px;
-callRateRadius: 28px;
+callRateRadius: expressiveShapeExtraLarge;
 callRateSkip: 16px;
 callRateTitleTop: 24px;
 callRateDescriptionTop: 50px;
@@ -488,7 +488,7 @@ callRateEndedIcon: icon {{ "calls/call_ended", callNameFg }};
 callRateEndedSkip: 4px;
 callRateCloseWidth: 358px;
 callRateCloseHeight: 52px;
-callRateCloseRadius: 12px;
+callRateCloseRadius: 26px;
 callRateCloseSkip: 24px;
 callRateCloseFont: font(18px semibold);
 callRateCloseRipple: RippleAnimation(defaultRippleAnimation) {

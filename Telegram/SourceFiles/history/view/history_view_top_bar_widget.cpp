@@ -1212,11 +1212,10 @@ void TopBarWidget::updateControlsGeometry() {
 
 	_delete->moveToLeft(buttonsLeft, selectedButtonsTop);
 	{
-		const auto large = st::topBarActionButtonLargeRadius;
-		const auto &buttonSt = st::defaultActiveButton;
-		const auto small = buttonSt.radius
-			? buttonSt.radius
-			: st::buttonRadius;
+		const auto large = std::min(
+			st::topBarActionButtonLargeRadius,
+			st::defaultActiveButton.height / 2);
+		const auto small = st::roundRadiusSmall;
 		const auto buttons = std::array{
 			_forward.data(),
 			_sendNow.data(),

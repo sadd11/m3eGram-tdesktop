@@ -32,7 +32,7 @@ introCoverTitle: FlatLabel(defaultFlatLabel) {
 	textFg: introTitleFg;
 	align: align(center);
 	style: TextStyle(defaultTextStyle) {
-		font: font(22px semibold);
+		font: font(28px semibold);
 	}
 }
 introCoverTitleTop: 136px;
@@ -44,11 +44,11 @@ introCoverDescription: FlatLabel(defaultFlatLabel) {
 		lineHeight: 24px;
 	}
 }
-introCoverDescriptionTop: 174px;
+introCoverDescriptionTop: 176px;
 introTitle: FlatLabel(defaultFlatLabel) {
 	textFg: introTitleFg;
 	style: TextStyle(defaultTextStyle) {
-		font: font(17px semibold);
+		font: font(22px semibold);
 	}
 }
 introTitleTop: 1px;
@@ -78,9 +78,9 @@ introCoverDuration: 200;
 
 introNextButton: RoundButton(defaultActiveButton) {
 	width: 300px;
-	height: 42px;
-	radius: 21px;
-	textTop: 11px;
+	height: 48px;
+	radius: 24px;
+	textTop: 14px;
 	style: TextStyle(semiboldTextStyle) {
 		font: font(boxFontSize semibold);
 	}
@@ -90,7 +90,7 @@ introFragmentIconOver: icon{{ "fragment", activeButtonFgOver }};
 introFragmentButton: RoundButton(introNextButton) {
 	icon: introFragmentIcon;
 	iconOver: introFragmentIconOver;
-	iconPosition: point(-10px, 9px);
+	iconPosition: point(-10px, 12px);
 }
 
 introStepFieldTop: 96px;
@@ -171,7 +171,7 @@ introQrTop: -18px;
 introQrPixel: 50px; // large enough
 introQrMaxSize: 180px;
 introQrBackgroundSkip: 12px;
-introQrBackgroundRadius: 20px;
+introQrBackgroundRadius: expressiveShapeLargeIncreased;
 introQrLabelsWidth: 292px;
 introQrTitleWidth: 320px;
 introQrTitle: FlatLabel(defaultFlatLabel) {

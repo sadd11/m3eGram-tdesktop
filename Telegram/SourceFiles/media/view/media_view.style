@@ -91,7 +91,7 @@ mediaviewFullScreenOutIcon: icon {{ "player/player_minimize", mediaviewPlaybackI
 mediaviewFullScreenOutIconOver: icon {{ "player/player_minimize", mediaviewPlaybackIconFgOver }};
 
 mediaviewVolumeWidth: 75px;
-mediaviewControllerRadius: 20px;
+mediaviewControllerRadius: expressiveShapeLargeIncreased;
 
 mediaviewVolumeIcon0: icon {{ "player/player_volume_off", mediaviewPlaybackIconFg }};
 mediaviewVolumeIcon0Over: icon {{ "player/player_volume_off", mediaviewPlaybackIconFgOver }};
@@ -289,9 +289,9 @@ mediaviewFadeDuration: 150;
 mediaviewDeltaFromLastAction: 5px;
 mediaviewSwipeDistance: 80px;
 
-mediaviewCaptionPadding: margins(11px, 6px, 11px, 6px);
+mediaviewCaptionPadding: margins(16px, 8px, 16px, 8px);
 mediaviewCaptionMargin: size(11px, 11px);
-mediaviewCaptionRadius: 16px;
+mediaviewCaptionRadius: expressiveShapeLargeIncreased;
 
 mediaviewGroupPadding: margins(0px, 14px, 0px, 14px);
 mediaviewGroupHeight: 80px;
