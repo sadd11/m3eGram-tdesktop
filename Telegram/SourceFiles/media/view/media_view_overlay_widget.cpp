@@ -948,7 +948,7 @@ OverlayWidget::OverlayWidget()
 			_screenshotProtected);
 	}, lifetime());
 
-	// m3eGram: the live background (blur behind the window) is lost together
+	// WafGram: the live background (blur behind the window) is lost together
 	// with the native window, so it is reapplied on every handle change too.
 	_window->winIdValue(
 	) | rpl::on_next([=](WId) {
@@ -6505,7 +6505,7 @@ QColor OverlayWidget::backgroundColor() const {
 }
 
 void OverlayWidget::prepareFrostedBackground() {
-	// m3eGram: capture the main window and blur it into the frosted
+	// WafGram: capture the main window and blur it into the frosted
 	// backdrop drawn behind the media by the SW/RHI renderers.
 	_frostedBackground = QImage();
 	const auto controller = findWindow(false);

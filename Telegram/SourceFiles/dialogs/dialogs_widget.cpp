@@ -4847,7 +4847,7 @@ void Widget::paintEvent(QPaintEvent *e) {
 			p.fillRect(r, bg);
 		}
 	}
-	// m3eGram: translucent over the live (blurred) window backdrop.
+	// WafGram: translucent over the live (blurred) window backdrop.
 	if (!_forumBackdrop && Core::LiveBackgroundEnabled()) {
 		p.setOpacity(0.72);
 	}

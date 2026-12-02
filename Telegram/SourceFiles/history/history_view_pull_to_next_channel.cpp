@@ -1057,7 +1057,7 @@ void PullToNextChannel::setBottomInset(int inset) {
 
 void PullToNextChannel::updateGeometry() {
 	const auto height = st::historyPullNextMaxHeight;
-	// m3eGram: the scroll area is full-height, anchor above the compose
+	// WafGram: the scroll area is full-height, anchor above the compose
 	// stack (reserved as the bottom inset) instead of its edge.
 	const auto bottom = _scroll->height() - _bottomInset;
 	_indicator->setGeometry(

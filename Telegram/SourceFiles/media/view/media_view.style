@@ -170,7 +170,7 @@ mediaviewFileExtPadding: 10px;
 mediaviewFileLinksTop: 57px;
 mediaviewFileIconSize: 80px;
 
-// m3eGram: the default link color is dark blue (made for light surfaces),
+// WafGram: the default link color is dark blue (made for light surfaces),
 // which is unreadable on the dark viewer.
 mediaviewFileLink: LinkButton(defaultLinkButton) {
 	color: mediaviewTextLinkFg;

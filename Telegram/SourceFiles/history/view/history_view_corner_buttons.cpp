@@ -547,7 +547,7 @@ void CornerButtons::updatePositions() {
 
 	// All corner buttons is a child widgets of _column over _scroll, not me.
 
-	// m3eGram: the scroll area is full-height, anchor the buttons above the
+	// WafGram: the scroll area is full-height, anchor the buttons above the
 	// compose stack (reserved as the bottom inset) instead of its edge.
 	const auto bottom = _parent->height() - _bottomInset;
 	const auto columnWidth = st::historyToDown.width

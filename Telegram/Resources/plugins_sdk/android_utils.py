@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - android_utils compatibility shim.
+# WafGram plugin SDK - android_utils compatibility shim.
 #
 # exteraGram plugins import android_utils for UI-thread helpers and logging.
 # On desktop the equivalents are no-ops / direct calls.

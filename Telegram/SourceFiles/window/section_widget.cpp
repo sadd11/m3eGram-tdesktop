@@ -247,6 +247,9 @@ AbstractSectionWidget::AbstractSectionWidget(
 	}) | rpl::flatten_latest() | rpl::on_next([=] {
 		update();
 	}, lifetime());
+	Core::MessageGlassValue() | rpl::skip(1) | rpl::on_next([=] {
+		update();
+	}, lifetime());
 }
 
 Main::Session &AbstractSectionWidget::session() const {
@@ -427,7 +430,7 @@ void SectionWidget::PaintBackground(
 		QSize fill,
 		QRect clip,
 		bool paused) {
-	// m3eGram: with the live (blurred) window backdrop enabled the wallpaper
+	// WafGram: with the live (blurred) window backdrop enabled the wallpaper
 	// is painted translucent so the blur shows through it.
 	const auto liveOpacity = Core::LiveBackgroundEnabled()
 		? 0.72

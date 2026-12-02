@@ -16,7 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Plugins {
 namespace {
 
-// m3eGram: a plugin must not hang the UI thread - every synchronous
+// WafGram: a plugin must not hang the UI thread - every synchronous
 // dispatch (hook, eval, callback) is capped in time.
 constexpr auto kMaxDispatchMs = 2000;
 constexpr auto kMemoryLimitBytes = 32 * 1024 * 1024;

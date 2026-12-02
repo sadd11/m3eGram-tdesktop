@@ -22,7 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
-// m3eGram: translucent tint over the frosted pinned bar backdrop.
+// WafGram: translucent tint over the frosted pinned bar backdrop.
 constexpr auto kPanelBackdropTintAlpha = 185;
 
 PinnedBar::PinnedBar(
@@ -48,7 +48,7 @@ PinnedBar::PinnedBar(
 	) | rpl::on_next([=](QRect clip) {
 		auto p = Painter(_wrap.entity());
 		if (_backdrop.ensureStarted()) {
-			// m3eGram: frosted backdrop of the list under the bar.
+			// WafGram: frosted backdrop of the list under the bar.
 			_backdrop.paint(p);
 			auto tint = st::historyPinnedBg->c;
 			tint.setAlpha(kPanelBackdropTintAlpha);
@@ -74,7 +74,7 @@ PinnedBar::~PinnedBar() {
 
 void PinnedBar::setBackdropFactory(
 		Fn<QImage(not_null<QWidget*> panel)> factory) {
-	// m3eGram: frosted backdrop of the list under the bar.
+	// WafGram: frosted backdrop of the list under the bar.
 	_backdropFactory = std::move(factory);
 	if (_backdropFactory) {
 		_wrap.entity()->setAttribute(Qt::WA_OpaquePaintEvent, false);

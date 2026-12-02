@@ -90,6 +90,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/boxes/boost_box.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/chat_theme.h"
+#include "core/core_settings.h"
 #include "ui/effects/message_sending_animation_controller.h"
 #include "ui/style/style_palette_colorizer.h"
 #include "ui/toast/toast.h"
@@ -4153,12 +4154,31 @@ HistoryView::PaintContext SessionController::preparePaintContext(
 		args.visibleAreaTop - visibleAreaTopLocal,
 		args.visibleAreaWidth,
 		content()->height());
-	return args.theme->preparePaintContext(
+	auto result = args.theme->preparePaintContext(
 		_chatStyle.get(),
 		viewport,
 		area,
 		args.clip,
 		isGifPausedAtLeastFor(GifPauseReason::Any));
+	const auto glass = Core::MessageGlass();
+	if (args.glassWidth > 0 && glass.enabled && (glass.incoming || glass.outgoing)) {
+		result.glassViewport = QRect(
+			args.glassLeft,
+			viewport.y(),
+			args.glassWidth,
+			viewport.height());
+		result.glassWallpaper = args.theme->glassWallpaper(
+			result.glassViewport.size(),
+			glass.blur,
+			glass.saturation);
+		result.glassInTint = glass.incoming ? glass.tint : -1;
+		result.glassOutTint = !glass.outgoing
+			? -1
+			: glass.outgoingTint ? glass.outgoingTint : glass.tint;
+		result.glassHighlight = glass.highlight;
+		result.glassOutline = glass.outline;
+	}
+	return result;
 }
 
 void SessionController::setPremiumRef(const QString &ref) {

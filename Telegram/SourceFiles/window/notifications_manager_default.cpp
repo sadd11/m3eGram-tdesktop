@@ -52,7 +52,7 @@ namespace Notifications {
 namespace Default {
 namespace {
 
-// m3eGram (M3 Expressive): notification is a rounded card.
+// WafGram (M3 Expressive): notification is a rounded card.
 [[nodiscard]] qreal NotificationRadius(QSize size) {
 	return std::min<qreal>(
 		st::notifyRadius,

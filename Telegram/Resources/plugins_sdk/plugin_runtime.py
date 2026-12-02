@@ -1,4 +1,4 @@
-# m3eGram plugin runtime shim.
+# WafGram plugin runtime shim.
 #
 # Loaded by the C++ host (plugins_python_runtime.cpp) before every Python
 # plugin. It provides:

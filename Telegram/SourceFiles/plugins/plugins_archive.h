@@ -15,7 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Plugins::Archive {
 
-// m3eGram: shared read-only minizip helpers for plugin packages
+// WafGram: shared read-only minizip helpers for plugin packages
 // (.plugin / .elyx / .eaf archives).
 
 [[nodiscard]] bool IsZipFile(const QString &path);
@@ -35,7 +35,7 @@ namespace Plugins::Archive {
 	const QString &destDir,
 	QString *error = nullptr);
 
-// m3eGram: extract a .tar.gz (python-build-standalone "install_only"
+// WafGram: extract a .tar.gz (python-build-standalone "install_only"
 // archives) into `destDir`. Handles ustar prefixes, GNU long names and
 // basic pax path overrides; symlinks and exotic types are skipped.
 [[nodiscard]] bool ExtractTarGz(

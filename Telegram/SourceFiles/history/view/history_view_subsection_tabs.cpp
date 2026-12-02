@@ -50,7 +50,7 @@ namespace HistoryView {
 namespace {
 
 constexpr auto kDefaultLimit = 12;
-// m3eGram: translucent tint over the frosted tabs backdrop.
+// WafGram: translucent tint over the frosted tabs backdrop.
 constexpr auto kPanelBackdropTintAlpha = 185;
 
 } // namespace
@@ -110,7 +110,7 @@ void SubsectionTabs::setupHorizontal(
 	widgetRef = Ui::CreateChild<Ui::RpWidget>(parent);
 	widgetRef->show();
 	const auto widget = widgetRef;
-	setupBackdrop(widget); // m3eGram
+	setupBackdrop(widget); // WafGram
 
 	if (!_shadow) {
 		_shadow = Ui::CreateChild<Ui::PlainShadow>(parent);
@@ -205,7 +205,7 @@ void SubsectionTabs::setupVertical(not_null<QWidget*> parent) {
 	delete base::take(_bottom);
 	_vertical = Ui::CreateChild<Ui::RpWidget>(parent);
 	_vertical->show();
-	setupBackdrop(_vertical); // m3eGram
+	setupBackdrop(_vertical); // WafGram
 
 	if (!_shadow) {
 		_shadow = Ui::CreateChild<Ui::PlainShadow>(parent);
@@ -753,7 +753,7 @@ int SubsectionTabs::bottomSkip() const {
 }
 
 void SubsectionTabs::setupBackdrop(not_null<Ui::RpWidget*> widget) {
-	// m3eGram: frosted backdrop of the list under the tabs.
+	// WafGram: frosted backdrop of the list under the tabs.
 	if (_backdropFactory) {
 		_backdrop.setCapture(widget, [=] {
 			return _backdropFactory

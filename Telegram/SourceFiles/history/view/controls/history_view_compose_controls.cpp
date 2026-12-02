@@ -164,7 +164,7 @@ constexpr auto kStarEffectRotationMax = 12;
 constexpr auto kStarEffectScaleMin = 0.3;
 constexpr auto kStarEffectScaleMax = 0.7;
 
-// m3eGram: alpha for the compose-area background fills so the frosted
+// WafGram: alpha for the compose-area background fills so the frosted
 // HistoryWidget::_composeBackdrop blur stays visible through them.
 constexpr auto kComposeAreaBgAlpha = 130;
 
@@ -400,7 +400,7 @@ void FieldHeader::init() {
 	) | rpl::on_next([=] {
 		Painter p(this);
 		p.setInactive(_show->paused(Window::GifPauseReason::Any));
-		// m3eGram: translucent over the frosted compose backdrop.
+		// WafGram: translucent over the frosted compose backdrop.
 		auto headerBg = st::historyComposeAreaBg->c;
 		headerBg.setAlpha(kComposeAreaBgAlpha);
 		p.fillRect(rect(), headerBg);
@@ -5794,7 +5794,7 @@ void ComposeControls::paintBackground(
 		QRect full,
 		QRect clip,
 		Ui::PanelBackdrop *backdrop) {
-	// m3eGram: translucent over the frosted compose backdrop.
+	// WafGram: translucent over the frosted compose backdrop.
 	auto bg = _st.bg->c;
 	bg.setAlpha((backdrop && backdrop->explicitlyDisabled())
 		? 255

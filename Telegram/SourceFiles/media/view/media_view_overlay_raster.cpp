@@ -83,7 +83,7 @@ void OverlayWidget::RendererSW::paintBackground() {
 	_p->setCompositionMode(QPainter::CompositionMode_Source);
 	const auto &frosted = _owner->frostedBackground();
 	if (!_owner->_fullScreenVideo && !frosted.isNull()) {
-		// m3eGram: frosted backdrop - blurred capture of the main window.
+		// WafGram: frosted backdrop - blurred capture of the main window.
 		_p->drawImage(
 			QRect(0, 0, _owner->width(), _owner->height()),
 			frosted);

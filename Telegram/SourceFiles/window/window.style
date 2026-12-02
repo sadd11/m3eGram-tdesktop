@@ -42,7 +42,7 @@ adaptiveChatWideWidth: 880px;
 
 notifyBorder: windowShadowFgFallback;
 notifyBorderWidth: 1px;
-// m3eGram (M3 Expressive): notification is a rounded card.
+// WafGram (M3 Expressive): notification is a rounded card.
 notifyRadius: 20px;
 notifySlowHide: 4000;
 notifyPhotoSize: 62px;
@@ -161,7 +161,7 @@ connectingBody: icon {{ "connecting_body", windowBg }};
 connectingMargin: margins(2px, 2px, 2px, 2px);
 connectingTextPadding: margins(18px, 11px, 18px, 0px);
 connectingRadial: InfiniteRadialAnimation(defaultInfiniteRadialAnimation) {
-	color: menuIconFg;
+	color: windowActiveTextFg;
 	thickness: 2px;
 	size: size(20px, 20px);
 }

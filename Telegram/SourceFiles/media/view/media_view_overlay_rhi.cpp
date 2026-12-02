@@ -1128,7 +1128,7 @@ void OverlayWidget::RendererRhi::paintBackground() {
 
 	const auto &frosted = _owner->frostedBackground();
 	if (!_owner->_fullScreenVideo && !frosted.isNull()) {
-		// m3eGram: frosted backdrop - blurred capture of the main window.
+		// WafGram: frosted backdrop - blurred capture of the main window.
 		// The image is already cover-fit to the viewer size.
 		updateFrostedTexture(frosted);
 		if (_frostedTexture) {

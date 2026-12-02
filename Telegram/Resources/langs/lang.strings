@@ -9140,7 +9140,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_tgw_copied" = "Copied: {text}";
 "lng_in_dlg_widget" = "Widget";
 
-// m3eGram: plugins (exteraGram-style user plugin system)
+// WafGram: plugins (exteraGram-style user plugin system)
 "lng_m3e_plugins_title" = "Плагины";
 "lng_m3e_plugins_open_folder" = "Открыть папку плагинов";
 "lng_m3e_plugins_reload" = "Перезагрузить плагины";
@@ -9154,13 +9154,13 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_m3e_plugins_load_error" = "Ошибка загрузки";
 "lng_m3e_plugins_details" = "Настройки плагина";
 "lng_m3e_plugins_conversion_error" = "Старый конвертер создал некорректный JavaScript. Уберите этот .js из папки плагинов и установите исходный файл .plugin или .py.";
-"lng_m3e_plugins_android_required" = "Плагину нужен модуль Android {module}. Для m3eGram требуется настольная версия плагина.";
+"lng_m3e_plugins_android_required" = "Плагину нужен модуль Android {module}. Для WafGram требуется настольная версия плагина.";
 "lng_m3e_plugins_file_filter" = "Плагины (*.plugin *.py *.elyx *.eaf *.jplugin *.js)";
 "lng_m3e_plugins_exists" = "Плагин с таким именем уже установлен.";
 "lng_m3e_plugins_no_script" = "В пакете не найден JavaScript-файл.";
 "lng_m3e_plugins_unknown_format" = "Формат файла плагина не поддерживается.";
 
-"lng_m3e_settings_title" = "Настройки M3EGram";
+"lng_m3e_settings_title" = "Настройки WafGram";
 "lng_m3e_blur_title" = "Размытие";
 "lng_m3e_blur_composer" = "Поле ввода сообщений";
 "lng_m3e_blur_pinned" = "Закреплённые сообщения";
@@ -9190,5 +9190,27 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_m3e_chat_options" = "Настройки чатов";
 "lng_m3e_builds" = "Сборки на GitHub";
 "lng_m3e_issues" = "Сообщить о проблеме";
+
+"lng_m3e_message_styles" = "Стили сообщений";
+"lng_m3e_glass_enable" = "Стеклянные сообщения";
+"lng_m3e_glass_in" = "Входящие сообщения";
+"lng_m3e_glass_out" = "Исходящие сообщения";
+"lng_m3e_glass_outline" = "Тонкая обводка";
+"lng_m3e_glass_presets" = "Пресеты стекла";
+"lng_m3e_glass_liquid" = "Liquid Glass";
+"lng_m3e_glass_clear" = "Чистая линза";
+"lng_m3e_glass_frosted" = "Матовое стекло";
+"lng_m3e_glass_haze" = "Лёгкая дымка";
+"lng_m3e_glass_classic" = "Классическое стекло";
+"lng_m3e_glass_standard" = "Обычные сообщения";
+"lng_m3e_glass_tint" = "Тонировка входящих";
+"lng_m3e_glass_out_tint" = "Тонировка исходящих";
+"lng_m3e_glass_blur" = "Размытие обоев";
+"lng_m3e_glass_saturation" = "Насыщенность стекла";
+"lng_m3e_glass_highlight" = "Сила блика";
+"lng_m3e_glass_auto" = "Авто";
+"lng_m3e_glass_sample_in" = "Как тебе новый стиль?";
+"lng_m3e_glass_sample_out" = "Выглядит отлично!";
+"lng_m3e_glass_reset" = "Сбросить настройки стиля";
 
 // Keys finished

@@ -9,7 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/unique_qptr.h"
 #include "dialogs/dialogs_common.h"
-#include "ui/effects/panel_backdrop.h" // m3eGram
+#include "ui/effects/panel_backdrop.h" // WafGram
 
 class History;
 
@@ -72,7 +72,7 @@ public:
 	void show();
 	void hide();
 
-	// m3eGram: frosted backdrop of the list under the translucent tabs.
+	// WafGram: frosted backdrop of the list under the translucent tabs.
 	// The factory renders the content underneath the given panel widget.
 	void setBackdropFactory(Fn<QImage(not_null<QWidget*> panel)> factory);
 	void invalidateBackdrop();
@@ -111,7 +111,7 @@ private:
 		not_null<Ui::ScrollArea*> scroll,
 		not_null<Ui::SubsectionSlider*> slider,
 		bool vertical);
-	// m3eGram: frosted backdrop of the list under the translucent tabs.
+	// WafGram: frosted backdrop of the list under the translucent tabs.
 	void setupBackdrop(not_null<Ui::RpWidget*> widget);
 	void paintBackdrop(QPainter &p, QWidget *widget, QRect clip);
 	void startScrollChecking(
@@ -157,7 +157,7 @@ private:
 	rpl::event_stream<> _refreshed;
 	rpl::event_stream<> _scrollCheckRequests;
 
-	// m3eGram: frosted backdrop of the list under the translucent tabs.
+	// WafGram: frosted backdrop of the list under the translucent tabs.
 	Ui::PanelBackdrop _backdrop;
 	Fn<QImage(not_null<QWidget*> panel)> _backdropFactory;
 

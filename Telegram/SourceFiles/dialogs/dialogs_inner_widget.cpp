@@ -1916,7 +1916,7 @@ void InnerWidget::paintPeerSearchResult(
 		const Ui::PaintContext &context) {
 	QRect fullRect(0, 0, context.width, st::dialogsRowHeight);
 	p.fillRect(fullRect, currentBg());
-	// m3eGram (M3 Expressive): rounded "pill" for active / hovered rows.
+	// WafGram (M3 Expressive): rounded "pill" for active / hovered rows.
 	const auto pillSkip = st::dialogsRowPillSkip;
 	const auto pillRect = fullRect.marginsRemoved(QMargins(
 		pillSkip.x(),

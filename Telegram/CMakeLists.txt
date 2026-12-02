@@ -1977,8 +1977,8 @@ PRIVATE
     settings/sections/settings_global_ttl.h
     settings/sections/settings_information.cpp
     settings/sections/settings_information.h
-    settings/sections/settings_m3egram.cpp
-    settings/sections/settings_m3egram.h
+    settings/sections/settings_wafgram.cpp
+    settings/sections/settings_wafgram.h
     settings/sections/settings_plugins.cpp
     settings/sections/settings_plugins.h
     settings/settings_intro.cpp

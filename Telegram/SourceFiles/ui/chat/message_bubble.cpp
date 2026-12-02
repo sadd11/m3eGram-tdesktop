@@ -8,11 +8,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/chat/message_bubble.h"
 
 #include "ui/cached_round_corners.h"
+#include "ui/color_contrast.h"
+#include "ui/painter.h"
 #include "ui/image/image_prepare.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/torn_edge.h"
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
+
+#include <QtGui/QPainterPath>
 
 namespace Ui {
 namespace {
@@ -343,6 +347,131 @@ void FinishBubblePatternOnMain(not_null<BubblePattern*> pattern) {
 	pattern->tailCache = QImage(
 		pattern->tailLeft.size(),
 		QImage::Format_ARGB32_Premultiplied);
+}
+
+QImage PrepareGlassWallpaper(QImage image, int blur, int saturation) {
+	if (image.isNull()) {
+		return image;
+	}
+	image = std::move(image).convertToFormat(QImage::Format_RGB32);
+	if (saturation != 100) {
+		for (auto y = 0; y != image.height(); ++y) {
+			auto pixels = reinterpret_cast<QRgb*>(image.scanLine(y));
+			for (auto x = 0; x != image.width(); ++x) {
+				const auto pixel = pixels[x];
+				const auto gray = qGray(pixel);
+				const auto adjust = [&](int color) {
+					return std::clamp(gray + ((color - gray) * saturation) / 100,
+						0, 255);
+				};
+				pixels[x] = qRgb(
+					adjust(qRed(pixel)),
+					adjust(qGreen(pixel)),
+					adjust(qBlue(pixel)));
+			}
+		}
+	}
+	const auto radius = std::min(
+		std::min(image.width(), image.height()) - 1,
+		(blur > 0) ? std::max(1, blur / 4) : 0);
+	return (radius > 0)
+		? Images::BlurLargeImage(std::move(image), radius)
+		: std::move(image);
+}
+
+void PaintGlassBubble(QPainter &p, const GlassBubble &args) {
+	const auto rect = QRectF(args.geometry).adjusted(0.5, 0.5, -0.5, -0.5);
+	if (rect.isEmpty()) {
+		return;
+	}
+	const auto limit = std::min(rect.width(), rect.height()) / 2.;
+	const auto radius = [&](Corner corner) {
+		return std::min(limit, qreal((corner == Corner::Large)
+			? BubbleRadiusLarge()
+			: (corner == Corner::Small || corner == Corner::Tail)
+			? BubbleRadiusSmall()
+			: 0));
+	};
+	const auto tl = radius(args.rounding.topLeft);
+	const auto tr = radius(args.rounding.topRight);
+	const auto br = radius(args.rounding.bottomRight);
+	const auto bl = radius(args.rounding.bottomLeft);
+	const auto l = rect.left();
+	const auto t = rect.top();
+	const auto r = rect.right();
+	const auto b = rect.bottom();
+
+	auto path = QPainterPath();
+	path.moveTo(l + tl, t);
+	path.lineTo(r - tr, t);
+	path.quadTo(r, t, r, t + tr);
+	path.lineTo(r, b - br);
+	path.quadTo(r, b, r - br, b);
+	path.lineTo(l + bl, b);
+	path.quadTo(l, b, l, b - bl);
+	path.lineTo(l, t + tl);
+	path.quadTo(l, t, l + tl, t);
+	path.closeSubpath();
+
+	auto tint = args.tint;
+	const auto lightText = (args.text.lightnessF() > 0.5);
+	const auto worst = lightText ? 255 : 0;
+	const auto extreme = lightText ? QColor(Qt::black) : QColor(Qt::white);
+	if (CountContrast(args.text, tint) < 4.5) {
+		tint = extreme;
+	}
+	for (auto opacity = std::clamp(args.opacity, 0, 100);;) {
+		const auto mix = [&](int channel) {
+			return (channel * opacity + worst * (100 - opacity)) / 100;
+		};
+		const auto blended = QColor(
+			mix(tint.red()), mix(tint.green()), mix(tint.blue()));
+		if (opacity == 100 || CountContrast(args.text, blended) >= 4.5) {
+			tint.setAlpha((opacity * 255) / 100);
+			break;
+		}
+		opacity = std::min(100, opacity + 8);
+	}
+
+	p.save();
+	auto hq = PainterHighQualityEnabler(p);
+	if (!args.wallpaper.isNull() && !args.viewport.isEmpty()) {
+		const auto viewport = QRectF(args.viewport);
+		const auto target = rect.intersected(viewport);
+		if (!target.isEmpty()) {
+			const auto sx = args.wallpaper.width() / viewport.width();
+			const auto sy = args.wallpaper.height() / viewport.height();
+			auto source = QRectF(
+				(target.x() - viewport.x()) * sx,
+				(target.y() - viewport.y()) * sy,
+				target.width() * sx,
+				target.height() * sy);
+			const auto pinch = args.highlight / 5000.;
+			source.adjust(
+				source.width() * pinch,
+				source.height() * pinch,
+				-source.width() * pinch,
+				-source.height() * pinch);
+			p.save();
+			p.setClipPath(path, Qt::IntersectClip);
+			p.drawImage(target, args.wallpaper, source);
+			p.restore();
+		}
+	}
+	p.fillPath(path, tint);
+
+	if (args.outline && !args.highlight) {
+		p.strokePath(path, QPen(QColor(255, 255, 255, 40), 1.));
+	} else if (args.outline) {
+		const auto alpha = std::clamp(args.highlight, 0, 100);
+		auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
+		gradient.setColorAt(0., QColor(255, 255, 255, 32 + alpha));
+		gradient.setColorAt(0.45, QColor(255, 255, 255, 22));
+		gradient.setColorAt(0.72, QColor(0, 0, 0, 42));
+		gradient.setColorAt(1., QColor(255, 255, 255, 25 + alpha / 2));
+		p.strokePath(path, QPen(QBrush(gradient), 1.));
+	}
+	p.restore();
 }
 
 void PaintBubble(QPainter &p, const SimpleBubble &args) {

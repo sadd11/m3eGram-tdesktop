@@ -14,7 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
-// m3eGram: owning wrapper around LayerBackdrop with a late-bound capture
+// WafGram: owning wrapper around LayerBackdrop with a late-bound capture
 // lambda, for the frosted-glass panels over the full-height message list.
 class PanelBackdrop final {
 public:

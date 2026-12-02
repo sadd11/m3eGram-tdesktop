@@ -17,7 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Plugins {
 
-// m3eGram: in-process CPython plugin runtime (a desktop port of the
+// WafGram: in-process CPython plugin runtime (a desktop port of the
 // exteraGram plugin concept). A single shared interpreter hosts every
 // Python plugin; each plugin gets its own module namespace inside
 // plugin_runtime.py's registry. All calls into Python happen with the

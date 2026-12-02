@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - hook helpers.
+# WafGram plugin SDK - hook helpers.
 #
 # Reflection-style helpers are not applicable on desktop; this module keeps
 # the import surface exteraGram plugins expect and provides small utilities.

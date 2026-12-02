@@ -223,6 +223,12 @@ struct ChatPaintContext {
 	std::optional<QColor> backgroundAverage;
 	ReactionPaintInfo *reactionInfo = nullptr;
 	QRect viewport;
+	QRect glassViewport;
+	QImage glassWallpaper;
+	int glassInTint = -1;
+	int glassOutTint = -1;
+	int glassHighlight = 0;
+	bool glassOutline = false;
 	QRect area;
 	QRect clip;
 	TextSelection selection;
@@ -236,6 +242,7 @@ struct ChatPaintContext {
 
 	void translate(int x, int y) {
 		viewport.translate(x, y);
+		glassViewport.translate(x, y);
 		area.translate(x, y);
 		clip.translate(x, y);
 		highlightInterpolateTo.translate(x, y);
@@ -313,6 +320,8 @@ struct ChatPaintContextArgs {
 	QPoint visibleAreaPositionGlobal;
 	int visibleAreaTop = 0;
 	int visibleAreaWidth = 0;
+	int glassWidth = 0;
+	int glassLeft = 0;
 	int visibleAreaHeight = 0;
 };
 

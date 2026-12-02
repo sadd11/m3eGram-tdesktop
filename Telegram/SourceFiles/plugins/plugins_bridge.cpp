@@ -14,7 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Plugins {
 namespace {
 
-// m3eGram: the plugin API surface. Everything the plugin can reach is
+// WafGram: the plugin API surface. Everything the plugin can reach is
 // defined here - the lib_quickjs build has no std/os modules, so a plugin
 // can not touch files or the network directly, only through this bridge.
 const char kBootstrap[] = R"JS("use strict";

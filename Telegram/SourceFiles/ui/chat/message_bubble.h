@@ -129,6 +129,21 @@ struct BubbleWithGaps {
 	not_null<TornEdgeCache*> torn;
 };
 
+struct GlassBubble {
+	QRect geometry;
+	BubbleRounding rounding;
+	const QImage &wallpaper;
+	QRect viewport;
+	QColor tint;
+	QColor text;
+	int opacity = 52;
+	int highlight = 65;
+	bool outline = true;
+};
+
+[[nodiscard]] QImage PrepareGlassWallpaper(QImage image, int blur, int saturation);
+void PaintGlassBubble(QPainter &p, const GlassBubble &args);
+
 void PaintBubble(QPainter &p, const SimpleBubble &args);
 void PaintBubble(QPainter &p, const ComplexBubble &args);
 void PaintBubble(QPainter &p, const BubbleWithGaps &args);

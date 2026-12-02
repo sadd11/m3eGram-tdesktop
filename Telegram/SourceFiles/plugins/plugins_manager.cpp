@@ -53,7 +53,7 @@ constexpr auto kStateFileName = "state.json";
 constexpr auto kLogLinesLimit = 500;
 constexpr auto kSafeModePreference = "m3e/plugins/safe-mode";
 
-// m3eGram: bot-api style signed peer id -> tdesktop PeerId
+// WafGram: bot-api style signed peer id -> tdesktop PeerId
 // (>= 0: user, <= -1000000000000: channel, otherwise: chat).
 [[nodiscard]] PeerId PeerIdFromBotApi(qint64 id) {
 	if (id >= 0) {
@@ -123,7 +123,7 @@ void Manager::init() {
 	}
 	_nam = std::make_unique<QNetworkAccessManager>();
 
-	// m3eGram: Python plugin runtime (shared interpreter + bundled SDK).
+	// WafGram: Python plugin runtime (shared interpreter + bundled SDK).
 	const auto sdkFolder = _folder + u"/sdk"_q;
 	PythonRuntime::EnsureSdkExtracted(sdkFolder);
 	PythonRuntime::SetHostCall(
@@ -168,7 +168,7 @@ void Manager::writeExample() {
 		return;
 	}
 	file.write(R"JS(
-// m3eGram example plugin: a port of the exteraGram "Hello World" plugin.
+// WafGram example plugin: a port of the exteraGram "Hello World" plugin.
 // Rewrites ".hello <name>" into a friendly message.
 "use strict";
 
@@ -223,12 +223,12 @@ Plugin.register({
 	id: "hello_world",
 	name: "Hello World",
 	description: "Rewrites .hello commands into a friendly message",
-	author: "m3eGram",
+	author: "WafGram",
 	version: "1.0.0",
 }, new HelloWorldPlugin());
 )JS");
 
-	// m3eGram: bundled Python example (exteraGram-style). It stays
+	// WafGram: bundled Python example (exteraGram-style). It stays
 	// disabled by default; enabling it triggers the on-demand download
 	// of the Python runtime.
 	if (!QFile::exists(dir.filePath(u"example.py"_q))
@@ -236,7 +236,7 @@ Plugin.register({
 		QFile file(dir.filePath(u"example.py"_q));
 		if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 			file.write(R"PY(
-# m3eGram example Python plugin (exteraGram-style).
+# WafGram example Python plugin (exteraGram-style).
 # Rewrites ".hello <name>" into a friendly message.
 
 from base_plugin import AppEvent, BasePlugin, HookResult, HookStrategy
@@ -244,7 +244,7 @@ from base_plugin import AppEvent, BasePlugin, HookResult, HookStrategy
 __id__ = "hello_world_py"
 __name__ = "Hello World (Python)"
 __description__ = "Rewrites .hello commands into a friendly message"
-__author__ = "m3eGram"
+__author__ = "WafGram"
 __version__ = "1.0.0"
 
 DEFAULT_TEMPLATE = "Hello, {name}!"

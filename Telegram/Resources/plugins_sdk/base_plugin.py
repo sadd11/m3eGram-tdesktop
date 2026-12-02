@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - base plugin class, hook results and enums.
+# WafGram plugin SDK - base plugin class, hook results and enums.
 #
 # Plugins import this module (it ships inside the app's plugin SDK folder,
 # which is on sys.path while a plugin is being loaded):
@@ -76,7 +76,7 @@ class Logger:
 
 
 class BasePlugin:
-    """Base class for m3eGram Python plugins.
+    """Base class for WafGram Python plugins.
 
     Lifecycle (all optional):
         on_plugin_load() / on_plugin_unload()

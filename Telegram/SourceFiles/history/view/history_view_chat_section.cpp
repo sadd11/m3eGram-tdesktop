@@ -6066,6 +6066,8 @@ void ChatWidget::listAddTranslatedItems(
 
 Ui::ChatPaintContext ChatWidget::listPreparePaintContext(
 		Ui::ChatPaintContextArgs &&args) {
+	args.glassWidth = width();
+	args.glassLeft = -mapFromGlobal(args.visibleAreaPositionGlobal).x();
 	auto context = WindowListDelegate::listPreparePaintContext(
 		std::move(args));
 	context.gestureHorizontal = _gestureHorizontal;

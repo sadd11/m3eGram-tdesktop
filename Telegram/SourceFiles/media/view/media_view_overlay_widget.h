@@ -221,9 +221,9 @@ private:
 	[[nodiscard]] Ui::GL::ChosenRenderer chooseRenderer(
 		Ui::GL::Backend backend);
 	void paint(not_null<Renderer*> renderer);
-	// m3eGram: more transparent when the live (blurred) background is on.
+	// WafGram: more transparent when the live (blurred) background is on.
 	[[nodiscard]] QColor backgroundColor() const;
-	// m3eGram: blurred capture of the main window used as the frosted
+	// WafGram: blurred capture of the main window used as the frosted
 	// backdrop behind the media (empty when unavailable).
 	void prepareFrostedBackground();
 	[[nodiscard]] const QImage &frostedBackground() const {
@@ -739,7 +739,7 @@ private:
 	bool _blurred = true;
 	bool _reShow = false;
 
-	// m3eGram: blurred capture of the main window, drawn as the frosted
+	// WafGram: blurred capture of the main window, drawn as the frosted
 	// backdrop behind the media by the SW/RHI renderers.
 	QImage _frostedBackground;
 	int _frostedBackgroundVersion = 0;

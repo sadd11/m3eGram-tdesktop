@@ -11,6 +11,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Settings {
 
-[[nodiscard]] Type M3eGramId();
+[[nodiscard]] Type WafGramId();
 
 } // namespace Settings

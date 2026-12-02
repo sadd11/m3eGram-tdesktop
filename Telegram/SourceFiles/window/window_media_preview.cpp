@@ -132,7 +132,7 @@ void MediaPreviewWidget::paintEvent(QPaintEvent *e) {
 		const auto bg = _backgroundMargins.isNull()
 			? r
 			: (rect() - _backgroundMargins);
-		// m3eGram (M3 Expressive): frosted backdrop below the light dim.
+		// WafGram (M3 Expressive): frosted backdrop below the light dim.
 		const auto blurred = !_backdrop.isNull() && parentWidget();
 		if (blurred) {
 			const auto sx = _backdrop.width() / double(parentWidget()->width());

@@ -4,7 +4,7 @@
 # For license and copyright information please follow this link:
 # https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
-# m3eGram: in-process CPython for Python plugins.
+# WafGram: in-process CPython for Python plugins.
 #
 # The interpreter is NOT part of the build: python-build-standalone is
 # downloaded at runtime into tdata/python and loaded dynamically
@@ -19,7 +19,7 @@ if (M3E_PYTHON_PLUGIN)
 	if (UNIX AND NOT APPLE)
 		target_link_libraries(Telegram PRIVATE ${CMAKE_DL_LIBS})
 	endif()
-	message(STATUS "m3eGram: Python plugin support enabled (runtime download)")
+	message(STATUS "WafGram: Python plugin support enabled (runtime download)")
 else()
-	message(STATUS "m3eGram: Python plugin support disabled")
+	message(STATUS "WafGram: Python plugin support disabled")
 endif()

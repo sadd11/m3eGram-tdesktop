@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - settings row helpers.
+# WafGram plugin SDK - settings row helpers.
 #
 # create_settings() may return these objects or plain dicts; each object
 # serializes to the row format the settings UI understands.

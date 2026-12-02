@@ -2014,6 +2014,7 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 				}
 			}
 		}
+		const auto glassTint = context.outbg ? context.glassOutTint : context.glassInTint;
 		if (!richPageGaps.empty()) {
 			if (!rich->tornEdges) {
 				rich->tornEdges = std::make_unique<Ui::TornEdgeCache>();
@@ -2026,6 +2027,19 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 					.gaps = richPageGaps,
 					.torn = rich->tornEdges.get(),
 				});
+		} else if (glassTint >= 0 && !context.selected()
+			&& !mediaDisplayed && !rich && mediaSelectionIntervals.empty()) {
+			Ui::PaintGlassBubble(p, {
+				.geometry = g,
+				.rounding = simple.rounding,
+				.wallpaper = context.glassWallpaper,
+				.viewport = context.glassViewport,
+				.tint = stm->msgBg->c,
+				.text = stm->historyTextFg->c,
+				.opacity = glassTint,
+				.highlight = context.glassHighlight,
+				.outline = context.glassOutline,
+			});
 		} else {
 			Ui::PaintBubble(
 				p,

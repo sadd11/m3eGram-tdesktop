@@ -78,7 +78,7 @@ namespace HistoryView {
 namespace {
 
 constexpr auto kEmojiInteractionSeenDuration = 3 * crl::time(1000);
-// m3eGram: translucent tint over the frosted bar backdrop.
+// WafGram: translucent tint over the frosted bar backdrop.
 constexpr auto kPanelBackdropTintAlpha = 185;
 
 [[nodiscard]] inline bool HasGroupCallMenu(not_null<PeerData*> peer) {
@@ -526,7 +526,7 @@ int TopBarWidget::resizeGetHeight(int newWidth) {
 }
 
 void TopBarWidget::setBackdropCapture(Fn<QImage()> capture) {
-	// m3eGram: frosted backdrop of the list scrolling under the bar.
+	// WafGram: frosted backdrop of the list scrolling under the bar.
 	_backdrop.setCapture(this, std::move(capture));
 	update();
 }
@@ -544,7 +544,7 @@ void TopBarWidget::paintEvent(QPaintEvent *e) {
 
 	auto p = Painter(this);
 	if (_backdrop.ensureStarted()) {
-		// m3eGram: frosted backdrop instead of the opaque fill; the tint
+		// WafGram: frosted backdrop instead of the opaque fill; the tint
 		// keeps the bar content readable over the blurred list.
 		_backdrop.paint(p);
 		auto tint = st::topBarBg->c;

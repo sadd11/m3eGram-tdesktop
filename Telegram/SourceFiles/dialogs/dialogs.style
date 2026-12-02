@@ -89,7 +89,7 @@ dialogsDateFont: font(13px);
 dialogsDateSkip: 5px;
 
 dialogsRowHeight: 62px;
-// m3eGram (M3 Expressive): active / hovered chat is a rounded "pill".
+// WafGram (M3 Expressive): active / hovered chat is a rounded "pill".
 dialogsRowPillRadius: expressiveShapeLargeIncreased;
 dialogsRowContainerRadius: expressiveShapeMedium;
 dialogsRowActiveRadius: expressiveShapeExtraLarge;
@@ -769,7 +769,7 @@ dialogsTabsScroll: ScrollArea(defaultScrollArea) {
 dialogsSearchTabs: SettingsSlider(defaultSettingsSlider) {
 	padding: 9px;
 	height: 33px;
-	// m3eGram (M3 Expressive): active tab is a tonal pill behind the label.
+	// WafGram (M3 Expressive): active tab is a tonal pill behind the label.
 	barTop: 4px;
 	barSkip: 0px;
 	barStroke: 24px;

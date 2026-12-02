@@ -24,7 +24,7 @@ struct PluginMeta {
 	QString icon;
 };
 
-// m3eGram: host-side state of one loaded plugin. Injects the plugin API
+// WafGram: host-side state of one loaded plugin. Injects the plugin API
 // (Plugin / ui / client / http / storage / console, an exteraGram-style
 // surface) into its runtime and translates the calls into app actions.
 // Plugin settings and kv storage are owned here and persisted by the

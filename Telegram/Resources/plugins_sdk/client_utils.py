@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - client utilities (requests, sending messages).
+# WafGram plugin SDK - client utilities (requests, sending messages).
 #
 # Thin wrappers over the host bridge. Everything runs through
 # plugin_runtime.host_call / host_call_async.

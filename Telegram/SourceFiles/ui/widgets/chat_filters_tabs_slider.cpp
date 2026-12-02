@@ -247,7 +247,7 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 
 	auto index = 0;
 	auto raisedIndex = -1;
-	// m3eGram (M3 Expressive): the active bar is a pill behind the label,
+	// WafGram (M3 Expressive): the active bar is a pill behind the label,
 	// so it is painted before the labels.
 	if (_st.barSnapToLabel) {
 		const auto drawRect = [&](QRect rect, bool active) {

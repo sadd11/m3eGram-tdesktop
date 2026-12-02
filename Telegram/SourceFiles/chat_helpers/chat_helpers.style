@@ -1309,7 +1309,7 @@ historyComposeField: InputField(defaultInputField) {
 	textMargins: margins(0px, 0px, 0px, 0px);
 	textAlign: align(left);
 	textFg: historyComposeAreaFg;
-	// m3eGram: transparent so the frosted compose backdrop shows through
+	// WafGram: transparent so the frosted compose backdrop shows through
 	// the field (the pill background is painted by ComposeControls).
 	textBg: transparent;
 	heightMin: 36px;
@@ -1655,7 +1655,7 @@ defaultChooseSendAs: ChooseSendAs {
 }
 defaultComposeControls: ComposeControls {
 	bg: historyComposeAreaBg;
-	// m3eGram (M3 Expressive): full-pill message field (was 12px).
+	// WafGram (M3 Expressive): full-pill message field (was 12px).
 	radius: expressiveShapeExtraLarge;
 	padding: margins(historySendRight, historySendPadding, historySendRight, historySendPadding);
 

@@ -40,7 +40,7 @@ namespace {
 
 // ---- minimal CPython ABI -------------------------------------------------
 //
-// m3eGram does not link against a Python SDK at build time: the
+// WafGram does not link against a Python SDK at build time: the
 // interpreter (python-build-standalone, downloaded at runtime into
 // tdata/python) is loaded dynamically and every Py* entry point used
 // below is resolved with GetProcAddress/dlsym. The declarations mirror

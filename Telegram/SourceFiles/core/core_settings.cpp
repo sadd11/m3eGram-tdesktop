@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/section_widget.h"
 
 #include <QtCore/QSettings>
+#include <QtCore/QVariant>
 
 #include <atomic>
 
@@ -2147,11 +2148,69 @@ namespace {
 
 std::atomic_bool LiveBackgroundCached{false};
 
+QSettings WafGramSettings() {
+	return QSettings(u"WafGram"_q, u"WafGram"_q);
+}
+
+QVariant ReadWafGramSetting(const QString &key, QVariant fallback = {}) {
+	auto settings = WafGramSettings();
+	if (settings.contains(key)) {
+		return settings.value(key);
+	}
+	const auto legacy = QSettings(u"m3eGram"_q, u"m3eGram"_q);
+	const auto value = legacy.value(key, fallback);
+	if (legacy.contains(key)) {
+		settings.setValue(key, value);
+	}
+	return value;
+}
+
+QVariantMap StoreMessageGlass(const MessageGlassSettings &value) {
+	return {
+		{ u"style"_q, int(value.style) },
+		{ u"enabled"_q, value.enabled },
+		{ u"incoming"_q, value.incoming },
+		{ u"outgoing"_q, value.outgoing },
+		{ u"tint"_q, value.tint },
+		{ u"outgoingTint"_q, value.outgoingTint },
+		{ u"blur"_q, value.blur },
+		{ u"saturation"_q, value.saturation },
+		{ u"outline"_q, value.outline },
+		{ u"highlight"_q, value.highlight },
+	};
+}
+
+rpl::variable<MessageGlassSettings> &MessageGlassPreference() {
+	static auto preference = rpl::variable<MessageGlassSettings>([] {
+		const auto stored = ReadWafGramSetting(u"messageGlass"_q).toMap();
+		const auto integer = [&](const QString &key, int fallback, int max) {
+			auto ok = false;
+			const auto value = stored.value(key).toInt(&ok);
+			return ok ? std::clamp(value, 0, max) : fallback;
+		};
+		auto result = MessageGlassSettings();
+		result.style = MessageBubbleStyle(integer(
+			u"style"_q,
+			0,
+			int(MessageBubbleStyle::Classic)));
+		result.enabled = stored.value(u"enabled"_q, false).toBool();
+		result.incoming = stored.value(u"incoming"_q, true).toBool();
+		result.outgoing = stored.value(u"outgoing"_q, true).toBool();
+		result.tint = integer(u"tint"_q, result.tint, 100);
+		result.outgoingTint = integer(u"outgoingTint"_q, result.outgoingTint, 100);
+		result.blur = integer(u"blur"_q, result.blur, 100);
+		result.saturation = integer(u"saturation"_q, result.saturation, 150);
+		result.outline = stored.value(u"outline"_q, true).toBool();
+		result.highlight = integer(u"highlight"_q, result.highlight, 100);
+		return result;
+	}());
+	return preference;
+}
+
 struct ChatBlurPreference {
 	explicit ChatBlurPreference(QString key)
 	: key(std::move(key)) {
-		const auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
-		const auto stored = settings.value(this->key, kDefaultChatBlurStrength);
+		const auto stored = ReadWafGramSetting(this->key, kDefaultChatBlurStrength);
 		auto valid = false;
 		const auto strength = stored.toInt(&valid);
 		value = valid
@@ -2184,12 +2243,11 @@ ChatBlurPreference &BlurPreference(ChatBlurTarget target) {
 } // namespace
 
 bool LiveBackgroundEnabled() {
-	// m3eGram: cached - QSettings::value() hits the registry on Windows and
+	// QSettings::value() hits the registry on Windows and
 	// this is called from paint paths.
 	static const auto initialized = [] {
-		auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
 		LiveBackgroundCached.store(
-			settings.value(u"liveBackground"_q, false).toBool());
+			ReadWafGramSetting(u"liveBackground"_q, false).toBool());
 		return true;
 	}();
 	(void)initialized;
@@ -2198,7 +2256,7 @@ bool LiveBackgroundEnabled() {
 
 void SetLiveBackgroundEnabled(bool enabled) {
 	LiveBackgroundCached.store(enabled);
-	auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
+	auto settings = WafGramSettings();
 	settings.setValue(u"liveBackground"_q, enabled);
 	liveBackgroundChanges().fire({});
 }
@@ -2206,6 +2264,59 @@ void SetLiveBackgroundEnabled(bool enabled) {
 rpl::event_stream<> &liveBackgroundChanges() {
 	static auto stream = rpl::event_stream<>();
 	return stream;
+}
+
+MessageGlassSettings MessageGlassPreset(MessageBubbleStyle style) {
+	auto result = MessageGlassSettings{
+		.style = style,
+		.enabled = (style != MessageBubbleStyle::Standard),
+	};
+	switch (style) {
+	case MessageBubbleStyle::Standard:
+	case MessageBubbleStyle::Liquid:
+		break;
+	case MessageBubbleStyle::Clear:
+		result.tint = 37;
+		result.blur = 0;
+		result.highlight = 88;
+		break;
+	case MessageBubbleStyle::Frosted:
+		result.tint = 68;
+		result.blur = 100;
+		result.saturation = 85;
+		result.highlight = 30;
+		break;
+	case MessageBubbleStyle::Haze:
+		result.tint = 43;
+		result.blur = 28;
+		result.saturation = 100;
+		result.highlight = 35;
+		break;
+	case MessageBubbleStyle::Classic:
+		result.tint = 74;
+		result.blur = 38;
+		result.saturation = 100;
+		result.highlight = 0;
+		break;
+	}
+	return result;
+}
+
+MessageGlassSettings MessageGlass() {
+	return MessageGlassPreference().current();
+}
+
+rpl::producer<MessageGlassSettings> MessageGlassValue() {
+	return MessageGlassPreference().value();
+}
+
+void SetMessageGlass(MessageGlassSettings value) {
+	auto &preference = MessageGlassPreference();
+	if (preference.current() != value) {
+		auto settings = WafGramSettings();
+		settings.setValue(u"messageGlass"_q, StoreMessageGlass(value));
+		preference = value;
+	}
 }
 
 int ChatBlurStrength(ChatBlurTarget target) {
@@ -2220,7 +2331,7 @@ void SetChatBlurStrength(ChatBlurTarget target, int strength) {
 	auto &preference = BlurPreference(target);
 	strength = std::clamp(strength, 0, kMaxChatBlurStrength);
 	if (preference.value.current() != strength) {
-		auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
+		auto settings = WafGramSettings();
 		settings.setValue(preference.key, strength);
 		preference.value = strength;
 	}

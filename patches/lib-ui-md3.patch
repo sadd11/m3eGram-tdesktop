@@ -1511,6 +1511,25 @@ diff --git a/ui/widgets/widgets.style b/ui/widgets/widgets.style
 index 078cd86..80eb389 100644
 --- a/ui/widgets/widgets.style
 +++ b/ui/widgets/widgets.style
+@@ -61,12 +61,12 @@
+ }
+ 
+ defaultInfiniteRadialAnimation: InfiniteRadialAnimation {
+-	linearPeriod: 1000;
+-	sinePeriod: 3000;
+-	sineDuration: 1000;
+-	sineShift: 1500;
+-	arcMin: 0.0625;
+-	arcMax: 0.75;
++	linearPeriod: 1600;
++	sinePeriod: 1400;
++	sineDuration: 700;
++	sineShift: 700;
++	arcMin: 0.085;
++	arcMax: 0.68;
+ }
+ 
+ FlatButton {
 @@ -560,1 +560,2 @@ SettingsButton {
 +	containerRadius: pixels;
  }
@@ -1657,3 +1676,68 @@ index 078cd86..80eb389 100644
  	menu: menuWithIcons;
  }
  dropdownMenuWithIcons: DropdownMenu(defaultDropdownMenu) {
+diff --git a/ui/effects/radial_animation.cpp b/ui/effects/radial_animation.cpp
+--- a/ui/effects/radial_animation.cpp
++++ b/ui/effects/radial_animation.cpp
+@@ -181,7 +181,8 @@
+ 		_st.size,
+ 		outerWidth,
+ 		_st.color,
+-		_st.thickness);
++		_st.thickness,
++		true);
+ }
+ 
+ void InfiniteRadialAnimation::draw(
+@@ -196,7 +197,8 @@
+ 		size,
+ 		outerWidth,
+ 		_st.color,
+-		_st.thickness);
++		_st.thickness,
++		true);
+ }
+ 
+ void InfiniteRadialAnimation::Draw(
+@@ -206,7 +208,8 @@
+ 		QSize size,
+ 		int outerWidth,
+ 		QPen pen,
+-		int thickness) {
++		int thickness,
++		bool track) {
+ 	auto o = p.opacity();
+ 	p.setOpacity(o * state.shown);
+ 
+@@ -227,6 +230,18 @@
+ 
+ 		{
+ 			PainterHighQualityEnabler hq(p);
++			const auto gap = (8 + 115 * thickness
++				/ std::max(1, std::min(rect.width(), rect.height()))) * 16;
++			const auto trackLength = kFullArcLength - state.arcLength - 2 * gap;
++			if (track && trackLength > 0) {
++				auto trackPen = pen;
++				auto trackColor = pen.color();
++				trackColor.setAlphaF(trackColor.alphaF() * 0.23);
++				trackPen.setColor(trackColor);
++				p.setPen(trackPen);
++				p.drawArc(rect, state.arcFrom + state.arcLength + gap, trackLength);
++				p.setPen(pen);
++			}
+ 			p.drawArc(
+ 				rect,
+ 				state.arcFrom,
+diff --git a/ui/effects/radial_animation.h b/ui/effects/radial_animation.h
+--- a/ui/effects/radial_animation.h
++++ b/ui/effects/radial_animation.h
+@@ -97,7 +97,8 @@
+ 		QSize size,
+ 		int outerWidth,
+ 		QPen pen,
+-		int thickness);
++		int thickness,
++		bool track = false);
+ 
+ 	[[nodiscard]] RadialState computeState();
+ 

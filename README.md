@@ -1,4 +1,4 @@
-# m3eGram
+# WafGram
 
 **Telegram Desktop в стиле Material Design 3 Expressive.**
 Неофициальный форк [Telegram Desktop](https://github.com/telegramdesktop/tdesktop): весь интерфейс переработан под M3E, сборки делаются в облаке (GitHub Actions).
@@ -31,8 +31,8 @@
 
 | Платформа | Workflow | Запуск | Артефакт |
 |---|---|---|---|
-| Windows x64 | `build-windows.yml` | вручную (*Run workflow*) | `tdesktop-m3e-expressive-win64` |
-| Linux x64 | `build-linux.yml` | автоматически при пуше в `main` | `tdesktop-m3e-expressive-linux` |
+| Windows x64 | `build-windows.yml` | вручную (*Run workflow*) | `WafGram-win64` |
+| Linux x64 | `build-linux.yml` | автоматически при пуше в `main` | `WafGram-linux` |
 
 Windows-сборка долгая: она собирает Qt, FFmpeg, OpenSSL и т. д. с нуля (порядка 5 часов).
 
@@ -78,4 +78,4 @@ python generate.py --restore      # вернуть оригиналы
 
 ### English summary
 
-m3eGram is an unofficial Telegram Desktop fork redesigned in Material Design 3 Expressive (pill-shaped list items and tabs, M3 switches and menus, frosted scrims, Material Symbols icons, a new app icon and a "live background" toggle for real-time blur on Windows). Builds are produced by GitHub Actions; add your own `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets first. Not affiliated with Telegram.
+WafGram is an unofficial Telegram Desktop fork redesigned in Material Design 3 Expressive (pill-shaped list items and tabs, M3 switches and menus, frosted scrims, Material Symbols icons, a new app icon and a "live background" toggle for real-time blur on Windows). Builds are produced by GitHub Actions; add your own `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets first. Not affiliated with Telegram.

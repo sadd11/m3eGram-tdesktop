@@ -68,7 +68,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "data/data_chat_filters.h"
 #include "data/data_histories.h"
-#include "plugins/plugins_manager.h" // m3eGram
+#include "plugins/plugins_manager.h" // WafGram
 #include "data/data_history_messages.h"
 #include "core/core_cloud_password.h"
 #include "core/application.h"
@@ -4755,7 +4755,7 @@ void ApiWrap::sendRichMessage(
 void ApiWrap::sendMessage(
 		MessageToSend &&message,
 		std::optional<MsgId> localMessageId) {
-	// m3eGram: plugins on-send-message hook (modify/cancel).
+	// WafGram: plugins on-send-message hook (modify/cancel).
 	if (!Plugins::ProcessOutgoingMessage(_session, message)) {
 		return;
 	}

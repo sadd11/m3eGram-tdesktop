@@ -442,7 +442,7 @@ void SettingsSlider::paintEvent(QPaintEvent *e) {
 			p.fillRect(rect, active ? _st.barFgActive : _st.barFg);
 		}
 	};
-	// m3eGram (M3 Expressive): the snapped active bar is a pill behind
+	// WafGram (M3 Expressive): the snapped active bar is a pill behind
 	// the label, so it is painted before the labels.
 	if (_st.barSnapToLabel) {
 		const auto add = _st.barStroke / 2;

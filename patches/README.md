@@ -1,4 +1,4 @@
-# m3eGram — tdesktop × Material Design 3 Expressive
+# WafGram — tdesktop × Material Design 3 Expressive
 
 Приватный снапшот [telegramdesktop/tdesktop](https://github.com/telegramdesktop/tdesktop) (dev)
 с патчем **MD3 Expressive**: единые 20dp-скругления у всех сообщений-пузырей
@@ -17,8 +17,8 @@
    - `TDESKTOP_API_ID` = твой api_id
    - `TDESKTOP_API_HASH` = твой api_hash
 3. Вкладка **Actions** → выбери workflow → **Run workflow**:
-   - *Build tdesktop Linux* — надёжный вариант (~3–5 часов), артефакт `tdesktop-m3e-expressive-linux`
-   - *Build tdesktop Windows* — эксперимент (~2–4 часа), артефакт `tdesktop-m3e-expressive-win64`
+   - *Build WafGram for Linux* — надёжный вариант (~3–5 часов), артефакт `WafGram-linux`
+   - *Build WafGram for Windows* — эксперимент (~2–4 часа), артефакт `WafGram-win64`
 
 Артефакт появится внизу страницы запуска (Build → Artifacts).
 
@@ -34,7 +34,7 @@
 
 ## Что уже переделано в исходниках (SourceFiles, без патча)
 
-Правки лежат прямо в `Telegram/SourceFiles` и помечены комментарием `m3eGram` там, где это C++.
+Правки лежат прямо в `Telegram/SourceFiles` и помечены комментарием `WafGram` там, где это C++.
 
 - **Список чатов** (`dialogs/ui/dialogs_layout.cpp`, `dialogs/dialogs_inner_widget.cpp`): активный и наведённый чат — скруглённая «пилюля» (secondary container) вместо заливки на всю ширину, ripple обрезается по форме. Токены: `dialogsRowPillRadius`, `dialogsRowPillSkip` в `dialogs.style`.
 - **Поле ввода** (`chat_helpers.style`): `defaultComposeControls.radius` 12 → 28 (полная пилюля).
@@ -43,7 +43,7 @@
 
 ## lib_ui (правится через lib-ui-md3.patch)
 
-Рабочая копия для правок: `E:\Tipo zagruzki\piton\m3eGram\lib_ui-work` (git, база — коммит 993406d).
+Рабочая копия для правок: `E:\Tipo zagruzki\piton\WafGram\lib_ui-work` (git, база — коммит 993406d).
 Патч пересобирается так: `git add -A; git diff --cached 993406d --output=<путь>\patches\lib-ui-md3.patch`.
 Старая версия патча сохранена как `lib-ui-md3.patch.bak`.
 

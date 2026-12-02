@@ -51,7 +51,7 @@ struct PluginDescriptor {
 	bool loadFailed = false;
 	QString error;
 	bool hasInstance = false;
-	// m3eGram: Python plugins (.py / .plugin / .elyx / .eaf) keep their
+	// WafGram: Python plugins (.py / .plugin / .elyx / .eaf) keep their
 	// resolved source and sys.path entries from the scan for load time.
 	bool python = false;
 	bool pythonMetadataPending = false;
@@ -60,7 +60,7 @@ struct PluginDescriptor {
 	QString pythonModule;
 };
 
-// m3eGram: user plugin system (a QuickJS-based port of the exteraGram
+// WafGram: user plugin system (a QuickJS-based port of the exteraGram
 // plugin concept). Plugins live in tdata/plugins/*.js, are scanned at
 // startup, and can hook outgoing/incoming messages, define settings pages
 // and reach a small sandboxed API (ui / client / http / storage / console).
@@ -139,7 +139,7 @@ private:
 		QString id;
 		std::unique_ptr<Runtime> runtime;
 		std::unique_ptr<Bridge> bridge;
-		// m3eGram: exactly one of runtime/bridge (QuickJS) or python is set.
+		// WafGram: exactly one of runtime/bridge (QuickJS) or python is set.
 		std::unique_ptr<PythonRuntime> python;
 		QStringList pythonHooks;
 	};
@@ -165,7 +165,7 @@ private:
 	void unloadOne(const QString &fileName);
 	void unloadAll();
 	void loadEnabled();
-	// m3eGram: the CPython interpreter is downloaded on demand (not
+	// WafGram: the CPython interpreter is downloaded on demand (not
 	// embedded in the build). ensurePythonRuntime() locates or fetches
 	// python-build-standalone into tdata/python; plugins that were
 	// skipped while it was missing are retried by loadPendingPython().

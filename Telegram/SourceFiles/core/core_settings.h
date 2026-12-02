@@ -1214,11 +1214,40 @@ private:
 
 };
 
-// m3eGram: "live background" switch (real-time blur behind translucent
+// WafGram: "live background" switch (real-time blur behind translucent
 // windows). Stored separately from the main settings blob (QSettings).
 [[nodiscard]] bool LiveBackgroundEnabled();
 void SetLiveBackgroundEnabled(bool enabled);
 [[nodiscard]] rpl::event_stream<> &liveBackgroundChanges();
+
+enum class MessageBubbleStyle {
+	Standard,
+	Liquid,
+	Clear,
+	Frosted,
+	Haze,
+	Classic,
+};
+
+struct MessageGlassSettings {
+	MessageBubbleStyle style = MessageBubbleStyle::Standard;
+	bool enabled = false;
+	bool incoming = true;
+	bool outgoing = true;
+	int tint = 52;
+	int outgoingTint = 0;
+	int blur = 65;
+	int saturation = 115;
+	bool outline = true;
+	int highlight = 65;
+
+	bool operator==(const MessageGlassSettings &) const = default;
+};
+
+[[nodiscard]] MessageGlassSettings MessageGlassPreset(MessageBubbleStyle style);
+[[nodiscard]] MessageGlassSettings MessageGlass();
+[[nodiscard]] rpl::producer<MessageGlassSettings> MessageGlassValue();
+void SetMessageGlass(MessageGlassSettings settings);
 
 enum class ChatBlurTarget {
 	Composer,

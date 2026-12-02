@@ -250,7 +250,7 @@ QString psAppDataPath() {
 #ifdef OS_WIN_STORE
 		return appData.absolutePath() + u"/Telegram Desktop UWP/"_q;
 #else // OS_WIN_STORE
-		return appData.absolutePath() + '/' + AppName.utf16() + '/';
+		return appData.absolutePath() + u"/Telegram Desktop/"_q;
 #endif // OS_WIN_STORE
 	}
 	return QString();
@@ -547,7 +547,7 @@ void SetWindowScreenshotProtection(not_null<QWidget*> window, bool enabled) {
 }
 
 void SetWindowLiveBlur(not_null<QWidget*> window, bool enabled) {
-	// m3eGram: DWM blur-behind through the (undocumented but long-standing)
+	// WafGram: DWM blur-behind through the (undocumented but long-standing)
 	// SetWindowCompositionAttribute. The window is translucent, so what is
 	// painted with some alpha is shown over the blurred backdrop.
 	const auto handle = window->internalWinId();

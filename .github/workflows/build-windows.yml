@@ -1,4 +1,4 @@
-name: Build tdesktop Windows (m3eGram MD3 Expressive, experimental)
+name: Build WafGram for Windows
 
 on:
   workflow_dispatch:
@@ -24,12 +24,12 @@ jobs:
         with:
           fetch-depth: 1
           submodules: recursive
-      - name: Apply m3eGram lib_ui MD3 patches (palette + shapes)
+      - name: Apply WafGram lib_ui MD3 patches (palette + shapes)
         shell: bash
         working-directory: Telegram/lib_ui
         run: git apply --verbose "$GITHUB_WORKSPACE/patches/lib-ui-md3.patch"
 
-      # m3eGram Python plugins: the CPython interpreter is downloaded at
+      # WafGram Python plugins: the CPython interpreter is downloaded at
       # runtime into tdata/python (python-build-standalone), so the build
       # needs no Python SDK and cannot fail because of it.
 
@@ -87,11 +87,11 @@ jobs:
         run: |
           find out -maxdepth 2 -type f | head -30
           mkdir -p dist
-          cp -v out/Release/Telegram.exe dist/Telegram-m3e-expressive-win64.exe
+          cp -v out/Release/Telegram.exe dist/WafGram-win64.exe
           cp -v out/Release/*.pdb dist/ 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         with:
-          name: tdesktop-m3e-expressive-win64
+          name: WafGram-win64
           path: dist/
           if-no-files-found: error

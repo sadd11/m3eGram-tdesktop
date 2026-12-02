@@ -1416,6 +1416,8 @@ Ui::ChatPaintContext HistoryInner::preparePaintContext(
 		.visibleAreaPositionGlobal = visibleAreaPositionGlobal,
 		.visibleAreaTop = _visibleAreaTop,
 		.visibleAreaWidth = width(),
+		.glassWidth = _widget->width(),
+		.glassLeft = -_widget->mapFromGlobal(visibleAreaPositionGlobal).x(),
 		.visibleAreaHeight = _visibleAreaBottom - _visibleAreaTop,
 	});
 }
@@ -4816,7 +4818,7 @@ void HistoryInner::setItemsRevealHeight(int revealHeight) {
 }
 
 void HistoryInner::setViewportInsets(int top, int bottom) {
-	// m3eGram: the panels (top bar stack / compose stack) overlay the
+	// WafGram: the panels (top bar stack / compose stack) overlay the
 	// full-height scroll area, their heights are reserved as content margins
 	// instead of shrinking the viewport. Applied on the next
 	// recountHistoryGeometry() / updateSize() pass.

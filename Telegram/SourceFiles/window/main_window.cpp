@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/main_window.h"
 
+#include "core/version.h"
+
 #include "api/api_updates.h"
 #include "storage/localstorage.h"
 #include "platform/platform_specific.h"
@@ -458,7 +460,7 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 		});
 	}, lifetime());
 
-	// m3eGram: live (blurred) backdrop behind the window, reapplied
+	// WafGram: live (blurred) backdrop behind the window, reapplied
 	// whenever the native handle is (re)created.
 	winIdValue(
 	) | rpl::on_next([=](WId) {
@@ -496,7 +498,7 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 }
 
 void MainWindow::applyLiveBackground(bool enabled) {
-	// m3eGram: translucent-capable so the blurred backdrop can show through
+	// WafGram: translucent-capable so the blurred backdrop can show through
 	// semi-transparent wallpaper pixels; MainWidget keeps an opaque base
 	// fill while the effect is disabled.
 	setAttribute(Qt::WA_NoSystemBackground, !enabled);
@@ -960,7 +962,7 @@ void MainWindow::updateTitle() {
 		: Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread) {
-		setTitle((user.isEmpty() ? u"Telegram"_q : user) + added + suffix);
+		setTitle((user.isEmpty() ? AppName.utf16() : user) + added + suffix);
 		return;
 	}
 	const auto history = thread->owningHistory();

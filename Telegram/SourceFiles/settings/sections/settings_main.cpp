@@ -61,7 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_notifications.h"
 #include "settings/settings_power_saving.h"
 #include "settings/sections/settings_premium.h"
-#include "settings/sections/settings_m3egram.h"
+#include "settings/sections/settings_wafgram.h"
 #include "settings/sections/settings_privacy_security.h"
 #include "settings/settings_scale_preview.h"
 #include "storage/localstorage.h"
@@ -515,20 +515,20 @@ void BuildInterfaceScale(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
-void BuildM3eGramSection(SectionBuilder &builder) {
+void BuildWafGramSection(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 	const auto button = builder.addSectionButton({
 		.title = tr::lng_m3e_settings_title(),
-		.targetSection = M3eGramId(),
-		.keywords = { u"m3egram"_q, u"custom"_q },
+		.targetSection = WafGramId(),
+		.keywords = { u"wafgram"_q, u"custom"_q },
 	});
 	if (button) {
 		const auto icon = Ui::CreateChild<Ui::RpWidget>(button);
 		const auto side = style::ConvertScale(24);
 		icon->setAttribute(Qt::WA_TransparentForMouseEvents);
 		icon->resize(side, side);
-		icon->paintOn([=, image = QIcon(u":/gui/art/m3egram_icon.png"_q)](
+		icon->paintOn([=, image = QIcon(u":/gui/art/wafgram_icon.png"_q)](
 				QPainter &p) {
 			image.paint(&p, icon->rect());
 		});
@@ -802,7 +802,7 @@ void Main::setupContent() {
 		BuildSectionButtons(builder);
 		builder.addSkip();
 		BuildInterfaceScale(builder);
-		BuildM3eGramSection(builder);
+		BuildWafGramSection(builder);
 		BuildPremiumSection(builder);
 		BuildHelpSection(builder);
 

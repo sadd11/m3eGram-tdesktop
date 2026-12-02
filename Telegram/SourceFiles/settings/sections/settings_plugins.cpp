@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "plugins/plugins_install.h"
 #include "plugins/plugins_manager.h"
-#include "settings/sections/settings_m3egram.h"
+#include "settings/sections/settings_wafgram.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
@@ -448,7 +448,7 @@ void PluginsSection::setupContent() {
 
 const auto kMeta = BuildHelper({
 	.id = PluginsSection::Id(),
-	.parentId = M3eGramId(),
+	.parentId = WafGramId(),
 	.title = &tr::lng_m3e_plugins_title,
 	.icon = &st::menuIconManage,
 }, [](SectionBuilder &builder) {

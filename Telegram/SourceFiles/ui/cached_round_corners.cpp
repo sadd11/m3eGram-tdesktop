@@ -143,7 +143,7 @@ void FillRoundRect(QPainter &p, int32 x, int32 y, int32 w, int32 h, style::color
 	const auto leftMax = std::max(cornerSize(kTopLeft), cornerSize(kBottomLeft));
 	const auto rightMax = std::max(cornerSize(kTopRight), cornerSize(kBottomRight));
 	if (w > 0 && h > 0 && (h < top + bottom || w < leftMax + rightMax)) {
-		// m3eGram (M3 Expressive): the corner radius is larger than half of
+		// WafGram (M3 Expressive): the corner radius is larger than half of
 		// this element, so the corner strips would overlap and a translucent
 		// fill would show a lighter band. Draw one path with clamped radii.
 		const auto limit = std::min(w, h) / 2.;

@@ -50,7 +50,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/ripple_animation.h"
 #include "ui/effects/message_sending_animation_controller.h"
 #include "ui/effects/message_sending_text_flight.h"
-#include "ui/effects/panel_backdrop.h" // m3eGram
+#include "ui/effects/panel_backdrop.h" // WafGram
 #include "ui/text/format_values.h"
 #include "ui/text/text_utilities.h"
 #include "ui/chat/message_bar.h"
@@ -224,7 +224,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_info.h"
 #include "styles/style_iv.h"
 #include "styles/style_layers.h"
-#include "ui/style/style_core.h" // m3eGram
+#include "ui/style/style_core.h" // WafGram
 
 #include <QtGui/QWindow>
 #include <QtCore/QMimeData>
@@ -295,7 +295,7 @@ HistoryWidget::HistoryWidget(
 	this,
 	_scroll.data(),
 	controller))
-// m3eGram: frosted compose block over the full-height list; created right
+// WafGram: frosted compose block over the full-height list; created right
 // after _scroll (below all the compose controls created later).
 , _composeBackdrop(std::make_unique<Ui::PanelBackdropWidget>(
 	this,
@@ -406,7 +406,7 @@ HistoryWidget::HistoryWidget(
 		update();
 	}, lifetime());
 
-	// m3eGram: frosted compose block over the full-height list.
+	// WafGram: frosted compose block over the full-height list.
 	_composeBackdrop->setTint(
 		st::historyComposeAreaBg,
 		kPanelBackdropTintAlpha);
@@ -416,7 +416,7 @@ HistoryWidget::HistoryWidget(
 	_composeBackdrop->setContentPainter([=](Painter &p, QRect clip) {
 		drawField(p, clip);
 	});
-	// m3eGram: frosted top bar over the full-height list.
+	// WafGram: frosted top bar over the full-height list.
 	_topBar->setBackdropCapture([=] {
 		return capturePanelBackdrop(_topBar->geometry());
 	});
@@ -2253,10 +2253,10 @@ void HistoryWidget::applyInlineBotQuery(UserData *bot, const QString &query) {
 }
 
 void HistoryWidget::orderWidgets() {
-	// m3eGram: the full-height scroll is created after the top bar, raise it
+	// WafGram: the full-height scroll is created after the top bar, raise it
 	// above the list so the translucent top bar overlays the scrolled list.
 	_topBar->raise();
-	// m3eGram: the reply strip cancel button is created before _scroll too.
+	// WafGram: the reply strip cancel button is created before _scroll too.
 	_fieldBarCancel->raise();
 	_voiceRecordBar->raise();
 	_send->raise();
@@ -6146,7 +6146,7 @@ void HistoryWidget::sendTextWithTags(
 				&& _historyInited
 				&& _history->loadedAtBottom()
 				&& _scroll->scrollTop() >= _scroll->scrollTopMax()) {
-				// m3eGram: the scroll bottom is fixed now, the old
+				// WafGram: the scroll bottom is fixed now, the old
 				// scrollBottom equivalent is height() - bottomInset.
 				wasScrollBottom = height() - _listBottomInset;
 			}
@@ -6179,7 +6179,7 @@ void HistoryWidget::sendTextWithTags(
 			? Data::HistoryUpdate::Flag::ScheduledSent
 			: Data::HistoryUpdate::Flag::MessageSent));
 	if (wasScrollBottom) {
-		// m3eGram: the scroll bottom is fixed now, the old scrollBottom
+		// WafGram: the scroll bottom is fixed now, the old scrollBottom
 		// equivalent is height() - bottomInset.
 		const auto lift = (height() - _listBottomInset) - *wasScrollBottom;
 		const auto item = session().data().message(
@@ -7810,7 +7810,7 @@ void HistoryWidget::moveFieldControls() {
 		_sendRestriction->setGeometry(fullWidthButtonRect);
 	}
 
-	// m3eGram: the frosted compose block overlays the full-height list, so
+	// WafGram: the frosted compose block overlays the full-height list, so
 	// it spans from the top of the reply/forward/edit strip down to the
 	// bottom of the field row (the bot keyboard below keeps its own fill).
 	const auto composeShown = !isSearching()
@@ -8510,7 +8510,7 @@ void HistoryWidget::updateControlsGeometry() {
 	_topBars->resize(
 		innerWidth,
 		scrollAreaTop - _topBars->y() + st::lineWidth);
-	// m3eGram: the scroll area spans the whole widget so the message list
+	// WafGram: the scroll area spans the whole widget so the message list
 	// scrolls under the translucent panels; the panel heights are reserved
 	// as list viewport insets in updateHistoryGeometry() instead.
 	const auto scrollGeometry = QRect(
@@ -8768,7 +8768,7 @@ void HistoryWidget::updateHistoryGeometry(
 
 	const auto newScrollWidth = width()
 		- (_subsectionTabs ? _subsectionTabs->leftSkip() : 0);
-	// m3eGram: the scroll area is full-height now, the heights of all panels
+	// WafGram: the scroll area is full-height now, the heights of all panels
 	// overlaying it become list viewport insets instead of shrinking the
 	// viewport. The math below mirrors the old scroll-height subtractions
 	// one-to-one: topInset == the old scrollAreaTop, bottomInset == the old
@@ -8866,7 +8866,7 @@ void HistoryWidget::updateHistoryGeometry(
 		controller()->floatPlayerAreaUpdated();
 	}
 	if (_subsectionTabs) {
-		// m3eGram: same effective geometry as before (scroll bottom plus
+		// WafGram: same effective geometry as before (scroll bottom plus
 		// bottomSkip used to end at height() - bottomInset), only now the
 		// full-height list scrolls under the tabs strips as well.
 		const auto areaHeight = height()
@@ -9162,7 +9162,7 @@ bool HistoryWidget::updateListSize(const Tgw::ScrollSnapshot *restore) {
 	if (washidden) {
 		_scroll->hide();
 	}
-	// m3eGram: the list pixels under the frosted panels have changed.
+	// WafGram: the list pixels under the frosted panels have changed.
 	invalidatePanelBackdrops();
 	_updateHistoryGeometryRequired = true;
 	return Tgw::ListScroll::Keep(this, restore ? *restore : direct);
@@ -9980,7 +9980,7 @@ void HistoryWidget::checkPinnedBarState() {
 		return controller()->isGifPausedAtLeastFor(
 			Window::GifPauseReason::Any);
 	}, controller()->gifPauseLevelChanged());
-	// m3eGram: frosted backdrop of the list under the pinned bar.
+	// WafGram: frosted backdrop of the list under the pinned bar.
 	_pinnedBar->setBackdropFactory([=](not_null<QWidget*> panel) {
 		return capturePanelBackdrop(
 			QRect(panel->mapTo(this, QPoint()), panel->size()));
@@ -10653,7 +10653,7 @@ void HistoryWidget::validateSubsectionTabs() {
 			this,
 			_history);
 	}
-	// m3eGram: frosted backdrop of the list under the topics tabs.
+	// WafGram: frosted backdrop of the list under the topics tabs.
 	_subsectionTabs->setBackdropFactory([=](not_null<QWidget*> panel) {
 		return capturePanelBackdrop(
 			QRect(panel->mapTo(this, QPoint()), panel->size()));
@@ -11889,7 +11889,7 @@ void HistoryWidget::invalidatePanelBackdrops() {
 }
 
 QImage HistoryWidget::capturePanelBackdrop(QRect rect) {
-	// m3eGram: backdrop source for the frosted panels. Renders the chat
+	// WafGram: backdrop source for the frosted panels. Renders the chat
 	// wallpaper (exactly the way HistoryWidget::paintEvent does) and the
 	// message list pixels under the panel rect. Runs on the main thread
 	// from the LayerBackdrop debounced cache path, so it is throttled.
@@ -11940,7 +11940,7 @@ void HistoryWidget::paintEvent(QPaintEvent *e) {
 		this,
 		e->rect());
 
-	// m3eGram: the compose block (field row + reply/forward/edit strip) is
+	// WafGram: the compose block (field row + reply/forward/edit strip) is
 	// painted by the frosted _composeBackdrop overlay above the full-height
 	// list, not here - the list scrolls under it now.
 	Painter p(this);

@@ -587,6 +587,8 @@ void ChatTheme::adjust(const style::color &my, const style::colorizer &by) {
 }
 
 void ChatTheme::setBackground(ChatThemeBackground &&background) {
+	++_glassRevision;
+	_glassCache = {};
 	_mutableBackground = std::move(background);
 	_backgroundAverage = CountBackgroundAverage(_mutableBackground);
 	_backgroundState = {};
@@ -599,6 +601,8 @@ void ChatTheme::setBackground(ChatThemeBackground &&background) {
 }
 
 void ChatTheme::updateBackgroundImageFrom(ChatThemeBackground &&background) {
+	++_glassRevision;
+	_glassCache = {};
 	_mutableBackground.key = background.key;
 	_mutableBackground.prepared = std::move(background.prepared);
 	_mutableBackground.giftSymbols = std::move(background.giftSymbols);
@@ -692,6 +696,52 @@ ChatPaintContext ChatTheme::preparePaintContext(
 		.now = now,
 		.paused = paused,
 	};
+}
+
+QImage ChatTheme::glassWallpaper(QSize area, int blur, int saturation) {
+	const auto request = cacheBackgroundRequest(area);
+	if (!request) {
+		return {};
+	}
+	const auto key = GlassKey{ area, blur, saturation, _glassRevision };
+	for (auto &entry : _glassCache) {
+		if (entry.key == key) {
+			return entry.image;
+		}
+	}
+	if (!_glassCaching) {
+		_glassCaching = true;
+		const auto fallback = _backgroundAverage.value_or(DefaultBackgroundColor());
+		const auto weak = base::make_weak(this);
+		crl::async([=] {
+			const auto background = CacheBackground(request);
+			const auto maxSize = kBackgroundAverageSize;
+			const auto size = (area.width() <= maxSize && area.height() <= maxSize)
+				? area
+				: area.scaled(maxSize, maxSize, Qt::KeepAspectRatio)
+					.expandedTo(QSize(1, 1));
+			auto canvas = QImage(size, QImage::Format_RGB32);
+			canvas.fill(fallback);
+			{
+				auto painter = QPainter(&canvas);
+				painter.setRenderHint(QPainter::SmoothPixmapTransform);
+				painter.scale(
+					size.width() / float64(area.width()),
+					size.height() / float64(area.height()));
+				painter.drawImage(QPoint(background.x, background.y), background.image);
+			}
+			auto processed = PrepareGlassWallpaper(std::move(canvas), blur, saturation);
+			crl::on_main(weak, [=, processed = std::move(processed)]() mutable {
+				_glassCaching = false;
+				if (key.revision == _glassRevision) {
+					_glassCache[1] = std::move(_glassCache[0]);
+					_glassCache[0] = { key, std::move(processed) };
+				}
+				_repaintBackgroundRequests.fire({});
+			});
+		});
+	}
+	return {};
 }
 
 const BackgroundState &ChatTheme::backgroundState(QSize area) {

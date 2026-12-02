@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - file helpers.
+# WafGram plugin SDK - file helpers.
 #
 # Plugins get a per-plugin data directory: tdata/plugins/data/<plugin_id>/.
 # Paths are plain strings; the host resolves them safely inside the plugin

@@ -1,4 +1,4 @@
-# m3eGram plugin SDK - ui package: dialogs, toasts, settings rows.
+# WafGram plugin SDK - ui package: dialogs, toasts, settings rows.
 
 import plugin_runtime
 

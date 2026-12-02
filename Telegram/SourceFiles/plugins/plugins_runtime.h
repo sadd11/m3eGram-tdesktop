@@ -17,7 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Plugins {
 
-// m3eGram: QuickJS sandbox for a single user plugin. Each plugin runs in its
+// WafGram: QuickJS sandbox for a single user plugin. Each plugin runs in its
 // own runtime (memory + interrupt limits), the only API it can reach is the
 // bridge injected by Plugins::Bridge - there is no std/os module support
 // compiled into lib_quickjs, so plugins are safe by default.
@@ -68,7 +68,7 @@ private:
 	JSRuntime *_rt = nullptr;
 	JSContext *_ctx = nullptr;
 	QString _lastError;
-	QElapsedTimer _dispatchTimer; // m3eGram: for the interrupt handler.
+	QElapsedTimer _dispatchTimer; // WafGram: for the interrupt handler.
 	bool _dispatching = false;
 	bool _interrupted = false;
 

@@ -71,7 +71,7 @@ constexpr auto kLockArcAngle = 15.;
 constexpr auto kHideWaveformBgOffset = 50;
 constexpr auto kTrimPlaybackEpsilon = 0.0001;
 
-// m3eGram: alpha for the record bar background so the frosted
+// WafGram: alpha for the record bar background so the frosted
 // HistoryWidget::_composeBackdrop blur stays visible through it.
 constexpr auto kComposeAreaBgAlpha = 130;
 
@@ -2272,7 +2272,7 @@ void VoiceRecordBar::init() {
 		if (_showAnimation.animating()) {
 			p.setOpacity(showAnimationRatio());
 		}
-		// m3eGram: translucent over the frosted compose backdrop.
+		// WafGram: translucent over the frosted compose backdrop.
 		auto bg = _st.bg->c;
 		bg.setAlpha(kComposeAreaBgAlpha);
 		if (_st.radius > 0) {

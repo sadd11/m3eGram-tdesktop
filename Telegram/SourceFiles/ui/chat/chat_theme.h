@@ -11,6 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/timer.h"
 #include "base/weak_ptr.h"
 
+#include <array>
+
 namespace style {
 class palette;
 struct colorizer;
@@ -184,6 +186,7 @@ public:
 		QRect clip,
 		bool paused);
 	[[nodiscard]] const BackgroundState &backgroundState(QSize area);
+	[[nodiscard]] QImage glassWallpaper(QSize area, int blur, int saturation);
 	void clearBackgroundState();
 	[[nodiscard]] rpl::producer<> repaintBackgroundRequests() const;
 	void rotateComplexGradientBackground();
@@ -221,6 +224,21 @@ private:
 	ChatThemeBackground _mutableBackground;
 	std::optional<QColor> _backgroundAverage;
 	BackgroundState _backgroundState;
+	struct GlassKey {
+		QSize area;
+		int blur = 0;
+		int saturation = 100;
+		int revision = 0;
+
+		bool operator==(const GlassKey &) const = default;
+	};
+	struct GlassCacheEntry {
+		GlassKey key;
+		QImage image;
+	};
+	std::array<GlassCacheEntry, 2> _glassCache;
+	int _glassRevision = 0;
+	bool _glassCaching = false;
 	Animations::Simple _backgroundFade;
 	CacheBackgroundRequest _backgroundCachingRequest;
 	CacheBackgroundRequest _nextCachingRequest;

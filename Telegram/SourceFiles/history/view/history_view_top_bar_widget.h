@@ -10,7 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/rp_widget.h"
 #include "ui/unread_badge.h"
 #include "ui/effects/animations.h"
-#include "ui/effects/panel_backdrop.h" // m3eGram
+#include "ui/effects/panel_backdrop.h" // WafGram
 #include "base/timer.h"
 #include "base/object_ptr.h"
 #include "base/weak_qptr.h"
@@ -80,7 +80,7 @@ public:
 	}
 	void setAnimatingMode(bool enabled);
 
-	// m3eGram: frosted backdrop of the message list under the bar.
+	// WafGram: frosted backdrop of the message list under the bar.
 	void setBackdropCapture(Fn<QImage()> capture);
 	void invalidateBackdrop();
 
@@ -282,7 +282,7 @@ private:
 	SendActionPainter *_sendAction = nullptr;
 	std::optional<Data::ReportInput> _chooseForReportReason;
 
-	// m3eGram: frosted backdrop of the list under the translucent bar.
+	// WafGram: frosted backdrop of the list under the translucent bar.
 	Ui::PanelBackdrop _backdrop;
 
 	base::Timer _onlineUpdater;

@@ -34,6 +34,9 @@ settingsButtonRightLabelSpoiler: SettingsButton(settingsButton) {
 settingsButtonNoIcon: SettingsButton(settingsButton) {
 	padding: margins(22px, 10px, 22px, 8px);
 }
+settingsWafCardToggle: SettingsButton(settingsButtonNoIcon) {
+	textBg: transparent;
+}
 settingsButtonLight: SettingsButton(settingsButton) {
 	textFg: lightButtonFg;
 	textFgOver: lightButtonFgOver;

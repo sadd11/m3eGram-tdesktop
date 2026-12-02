@@ -2569,7 +2569,7 @@ void MainWidget::paintEvent(QPaintEvent *e) {
 		checkChatBackground();
 	}
 	if (!Core::LiveBackgroundEnabled()) {
-		// m3eGram: with the live blur the window is translucent, so keep an
+		// WafGram: with the live blur the window is translucent, so keep an
 		// opaque base fill while the effect is off.
 		auto p = QPainter(this);
 		p.fillRect(rect(), st::windowBg);
