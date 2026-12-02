@@ -25,6 +25,7 @@
   --radius-full: 999px;
   --fast-spatial: 350ms cubic-bezier(.42, 1.67, .21, .90);
   --fast-effects: 150ms cubic-bezier(.31, .94, .34, 1);
+  --corner-morph: 200ms cubic-bezier(.2, 0, 0, 1);
   font-family: "Google Sans", "Segoe UI", sans-serif;
   color: var(--on-surface);
   background: var(--surface);
@@ -159,7 +160,7 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
   background: var(--primary);
   border-radius: var(--radius-extra-large);
   -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--fast-effects), border-radius 200ms cubic-bezier(.2, 0, 0, 1);
+  transition: background-color var(--fast-effects), border-radius var(--corner-morph);
 }
 .button.primary:hover { background: color-mix(in srgb, var(--primary), var(--on-primary) 8%); }
 .button.primary:active {
@@ -312,24 +313,30 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
 .glass-switch:active .knob { scale: 1.12; }
 
 .palette { min-width: 0; margin: 0; padding: 0; border: 0; }
-.palette-options { display: flex; gap: 2px; }
+.palette-options {
+  --segment-height: 36px;
+  --segment-end-radius: calc(var(--segment-height) / 2);
+  display: flex;
+  gap: 2px;
+  -webkit-tap-highlight-color: transparent;
+}
 .palette label { position: relative; display: grid; align-items: center; min-width: 48px; min-height: 48px; cursor: pointer; }
 .palette label span {
   display: grid;
   place-items: center;
-  min-height: 36px;
+  min-height: var(--segment-height);
   padding-inline: .55rem;
   border-radius: var(--radius-small);
   background: var(--surface-high);
   color: var(--on-surface-variant);
   font-size: .875rem;
   font-weight: 500;
-  transition: background-color var(--fast-effects), border-radius var(--fast-spatial);
+  transition: background-color var(--fast-effects), border-radius var(--corner-morph);
 }
-.palette label:first-child span { border-start-start-radius: var(--radius-full); border-end-start-radius: var(--radius-full); }
-.palette label:last-child span { border-start-end-radius: var(--radius-full); border-end-end-radius: var(--radius-full); }
+.palette label:first-child span { border-start-start-radius: var(--segment-end-radius); border-end-start-radius: var(--segment-end-radius); }
+.palette label:last-child span { border-start-end-radius: var(--segment-end-radius); border-end-end-radius: var(--segment-end-radius); }
 .palette label:hover span { background: var(--surface-highest); }
-.palette input:checked + span { background: var(--primary); color: var(--on-primary); border-radius: var(--radius-full); font-weight: 700; }
+.palette input:checked + span { background: var(--primary); color: var(--on-primary); border-radius: var(--segment-end-radius); font-weight: 700; }
 .palette input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 3px; }
 
 .features { margin-block: 3rem; }
