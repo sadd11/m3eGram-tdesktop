@@ -2147,6 +2147,40 @@ namespace {
 
 std::atomic_bool LiveBackgroundCached{false};
 
+struct ChatBlurPreference {
+	explicit ChatBlurPreference(QString key)
+	: key(std::move(key)) {
+		const auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
+		const auto stored = settings.value(this->key, kDefaultChatBlurStrength);
+		auto valid = false;
+		const auto strength = stored.toInt(&valid);
+		value = valid
+			? std::clamp(strength, 0, kMaxChatBlurStrength)
+			: kDefaultChatBlurStrength;
+	}
+
+	const QString key;
+	rpl::variable<int> value = kDefaultChatBlurStrength;
+};
+
+ChatBlurPreference &BlurPreference(ChatBlurTarget target) {
+	switch (target) {
+	case ChatBlurTarget::Composer: {
+		static auto preference = ChatBlurPreference(u"composerBlur"_q);
+		return preference;
+	}
+	case ChatBlurTarget::Pinned: {
+		static auto preference = ChatBlurPreference(u"pinnedBlur"_q);
+		return preference;
+	}
+	case ChatBlurTarget::Topics: {
+		static auto preference = ChatBlurPreference(u"topicsBlur"_q);
+		return preference;
+	}
+	}
+	Unexpected("Chat blur target.");
+}
+
 } // namespace
 
 bool LiveBackgroundEnabled() {
@@ -2172,6 +2206,24 @@ void SetLiveBackgroundEnabled(bool enabled) {
 rpl::event_stream<> &liveBackgroundChanges() {
 	static auto stream = rpl::event_stream<>();
 	return stream;
+}
+
+int ChatBlurStrength(ChatBlurTarget target) {
+	return BlurPreference(target).value.current();
+}
+
+rpl::producer<int> ChatBlurStrengthValue(ChatBlurTarget target) {
+	return BlurPreference(target).value.value();
+}
+
+void SetChatBlurStrength(ChatBlurTarget target, int strength) {
+	auto &preference = BlurPreference(target);
+	strength = std::clamp(strength, 0, kMaxChatBlurStrength);
+	if (preference.value.current() != strength) {
+		auto settings = QSettings(u"m3eGram"_q, u"m3eGram"_q);
+		settings.setValue(preference.key, strength);
+		preference.value = strength;
+	}
 }
 
 } // namespace Core

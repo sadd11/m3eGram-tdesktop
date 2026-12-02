@@ -1230,6 +1230,7 @@ ComposeControls::ComposeControls(
 	: not_null(_ownedSelector.get()))
 , _mode(descriptor.mode)
 , _wrap(std::make_unique<Ui::RpWidget>(_parent))
+, _backdrop(Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Composer))
 , _send(std::make_shared<Ui::SendButton>(_wrap.get(), _st.send))
 , _aiButton(Ui::CreateChild<Controls::ComposeAiButton>(
 	_wrap.get(),
@@ -5795,7 +5796,9 @@ void ComposeControls::paintBackground(
 		Ui::PanelBackdrop *backdrop) {
 	// m3eGram: translucent over the frosted compose backdrop.
 	auto bg = _st.bg->c;
-	bg.setAlpha(kComposeAreaBgAlpha);
+	bg.setAlpha((backdrop && backdrop->explicitlyDisabled())
+		? 255
+		: kComposeAreaBgAlpha);
 	const auto hasBackdrop = backdrop && backdrop->ensureStarted();
 	if (_backgroundRect) {
 		auto hq = PainterHighQualityEnabler(p);

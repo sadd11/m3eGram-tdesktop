@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "plugins/plugins_install.h"
 #include "plugins/plugins_manager.h"
-#include "settings/sections/settings_main.h"
+#include "settings/sections/settings_m3egram.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
 #include "settings/settings_common_session.h"
@@ -28,7 +28,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
+#include <QtGui/QClipboard>
 #include <QtGui/QCursor>
+#include <QtGui/QGuiApplication>
 #include <QtGui/QDesktopServices>
 #include <QtWidgets/QFileDialog>
 
@@ -48,6 +50,7 @@ public:
 private:
 	void setupContent();
 	void rebuildList();
+	void showLog();
 	void showDetail(const QString &fileName);
 	void hideDetail();
 	void relayout();
@@ -86,7 +89,9 @@ void PluginsSection::rebuildList() {
 	Ui::AddSubsectionTitle(_list, tr::lng_m3e_plugins_available());
 
 	const auto &descriptors = manager->descriptors();
-	if (descriptors.empty()) {
+	if (manager->safeModeActive()) {
+		Ui::AddDividerText(_list, tr::lng_m3e_plugins_safe_active());
+	} else if (descriptors.empty()) {
 		Ui::AddDividerText(_list, tr::lng_m3e_plugins_empty());
 	} else {
 		for (const auto &descriptor : descriptors) {
@@ -326,6 +331,34 @@ void PluginsSection::relayout() {
 	_content->resize(width, height);
 }
 
+void PluginsSection::showLog() {
+	const auto manager = &Plugins::Manager::Instance();
+	controller()->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_m3e_plugins_log());
+		box->setWidth(st::boxWideWidth);
+		box->setMaxHeight(st::boxMaxListHeight);
+		const auto label = box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			QString(),
+			st::defaultFlatLabel),
+			st::settingsButtonNoIcon.padding);
+		label->setSelectable(true);
+		label->setBreakEverywhere(true);
+		const auto refresh = [=] {
+			const auto text = manager->logText();
+			label->setText(text.isEmpty()
+				? tr::lng_m3e_plugins_log_empty(tr::now)
+				: text);
+		};
+		refresh();
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+		box->addLeftButton(tr::lng_m3e_plugins_log_copy(), [=] {
+			QGuiApplication::clipboard()->setText(manager->logText());
+		});
+		box->addLeftButton(tr::lng_m3e_plugins_log_refresh(), refresh);
+	}));
+}
+
 void PluginsSection::setupContent() {
 	const auto manager = &Plugins::Manager::Instance();
 	_content = Ui::CreateChild<Ui::VerticalLayout>(this);
@@ -334,6 +367,25 @@ void PluginsSection::setupContent() {
 	_actions = Ui::CreateChild<Ui::VerticalLayout>(_content);
 	_detail = nullptr;
 
+	const auto safeMode = AddButtonWithIcon(
+		_actions,
+		tr::lng_m3e_plugins_safe_mode(),
+		st::settingsButton,
+		{ &st::menuIconManage })->toggleOn(
+		rpl::single(manager->safeModeOnStartup()));
+	safeMode->toggledValue() | rpl::on_next([=](bool enabled) {
+		if (enabled != manager->safeModeOnStartup()) {
+			manager->setSafeModeOnStartup(enabled);
+			controller->showToast(tr::lng_m3e_plugins_safe_restart(tr::now));
+		}
+	}, safeMode->lifetime());
+	AddButtonWithIcon(
+		_actions,
+		tr::lng_m3e_plugins_log(),
+		st::settingsButton,
+		{ &st::menuIconInfo }
+	)->setClickedCallback([=] { showLog(); });
+
 	// Action buttons (outside the rebuildable list).
 	AddButtonWithIcon(
 		_actions,
@@ -341,6 +393,10 @@ void PluginsSection::setupContent() {
 		st::settingsButton,
 		{ &st::menuIconManage }
 	)->setClickedCallback([=] {
+		if (manager->safeModeActive()) {
+			controller->showToast(tr::lng_m3e_plugins_safe_active(tr::now));
+			return;
+		}
 		manager->reload();
 		hideDetail();
 		controller->showToast(tr::lng_m3e_plugins_reload_done(tr::now));
@@ -392,10 +448,24 @@ void PluginsSection::setupContent() {
 
 const auto kMeta = BuildHelper({
 	.id = PluginsSection::Id(),
-	.parentId = MainId(),
+	.parentId = M3eGramId(),
 	.title = &tr::lng_m3e_plugins_title,
 	.icon = &st::menuIconManage,
 }, [](SectionBuilder &builder) {
+	builder.add(nullptr, [] {
+		return SearchEntry{
+			.id = u"plugins/safe-mode"_q,
+			.title = tr::lng_m3e_plugins_safe_mode(tr::now),
+			.keywords = { u"safe mode"_q, u"плагины"_q },
+		};
+	});
+	builder.add(nullptr, [] {
+		return SearchEntry{
+			.id = u"plugins/log"_q,
+			.title = tr::lng_m3e_plugins_log(tr::now),
+			.keywords = { u"log"_q, u"ошибки"_q },
+		};
+	});
 	builder.add(nullptr, [] {
 		return SearchEntry{
 			.id = u"plugins/open-folder"_q,

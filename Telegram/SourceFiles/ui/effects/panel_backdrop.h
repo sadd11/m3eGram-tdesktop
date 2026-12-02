@@ -18,6 +18,8 @@ namespace Ui {
 // lambda, for the frosted-glass panels over the full-height message list.
 class PanelBackdrop final {
 public:
+	explicit PanelBackdrop(rpl::producer<int> strengths = nullptr);
+
 	// Binds the owner widget and the capture lambda (a null lambda clears
 	// the backdrop). The lambda must return an image of exactly the owner
 	// widget's size * devicePixelRatio (Format_ARGB32_Premultiplied, with
@@ -27,6 +29,7 @@ public:
 
 	// Schedules a refresh and returns whether the current size has a backdrop.
 	[[nodiscard]] bool ensureStarted();
+	[[nodiscard]] bool explicitlyDisabled() const;
 	void paint(QPainter &p) const;
 
 private:
@@ -34,6 +37,8 @@ private:
 	rpl::lifetime _geometryLifetime;
 	Fn<QImage()> _capture;
 	RpWidget *_createdFor = nullptr;
+	int _strength = 100;
+	rpl::lifetime _strengthLifetime;
 
 };
 
@@ -44,7 +49,9 @@ class PanelBackdropWidget final : public RpWidget {
 public:
 	using ContentPainter = Fn<void(Painter &p, QRect clip)>;
 
-	PanelBackdropWidget(not_null<QWidget*> parent);
+	PanelBackdropWidget(
+		not_null<QWidget*> parent,
+		rpl::producer<int> strengths = nullptr);
 
 	void setCapture(Fn<QImage()> capture);
 	void setTint(const style::color &tint, int alpha);

@@ -121,6 +121,8 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"folder4"_q                       , Command::ShowFolder4 },
 	{ u"folder5"_q                       , Command::ShowFolder5 },
 	{ u"folder6"_q                       , Command::ShowFolder6 },
+	{ u"folder7"_q                       , Command::ShowFolder7 },
+	{ u"folder8"_q                       , Command::ShowFolder8 },
 	{ u"last_folder"_q                   , Command::ShowFolderLast },
 
 	{ u"show_archive"_q                  , Command::ShowArchive },
@@ -568,7 +570,14 @@ void Manager::fillDefaults() {
 		ranges::views::ints(1, ranges::unreachable));
 
 	for (const auto &[command, index] : folders) {
-		set(u"%1+%2"_q.arg(ctrl).arg(index), command);
+		if (command == Command::ShowFolderLast) {
+			set(u"%1+8"_q.arg(ctrl), command);
+		} else {
+			set(u"alt+%1"_q.arg(index), command);
+			if (index < 8) {
+				set(u"%1+%2"_q.arg(ctrl).arg(index), command);
+			}
+		}
 	}
 
 	set(u"%1+shift+down"_q.arg(ctrl) , Command::FolderNext);

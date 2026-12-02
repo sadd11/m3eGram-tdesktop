@@ -297,7 +297,9 @@ HistoryWidget::HistoryWidget(
 	controller))
 // m3eGram: frosted compose block over the full-height list; created right
 // after _scroll (below all the compose controls created later).
-, _composeBackdrop(std::make_unique<Ui::PanelBackdropWidget>(this))
+, _composeBackdrop(std::make_unique<Ui::PanelBackdropWidget>(
+	this,
+	Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Composer)))
 , _supportAutocomplete(session().supportMode()
 	? object_ptr<Support::Autocomplete>(this, &session())
 	: nullptr)

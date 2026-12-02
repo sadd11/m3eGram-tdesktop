@@ -42,6 +42,7 @@ public:
 	void start(QImage image);
 	[[nodiscard]] bool started() const;
 	void invalidate();
+	void setPanelStrength(int strength);
 
 	void paint(QPainter &p) const;
 	void paintDim(QPainter &p, float64 opacity) const;
@@ -51,7 +52,7 @@ private:
 	void checkStale();
 	void checkCache();
 	void cache();
-	void ready(QImage image, bool night, int generation);
+	void ready(QImage image, bool night, int generation, int strength);
 	void startFade();
 
 	const not_null<RpWidget*> _owner;
@@ -67,6 +68,7 @@ private:
 	crl::time _lastAreaChangeTime = 0;
 	int _generation = 0;
 	int _readyGeneration = 0;
+	int _panelStrength = 100;
 	bool _caching = false;
 	bool _night = false;
 	rpl::lifetime _lifetime;

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_subsection_tabs.h"
 
+#include "core/core_settings.h"
+
 #include "apiwrap.h"
 #include "base/qt/qt_key_modifiers.h"
 #include "core/ui_integration.h"
@@ -62,7 +64,8 @@ SubsectionTabs::SubsectionTabs(
 , _active(thread)
 , _around(thread)
 , _beforeLimit(kDefaultLimit)
-, _afterLimit(kDefaultLimit) {
+, _afterLimit(kDefaultLimit)
+, _backdrop(Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Topics)) {
 	track();
 	refreshSlice();
 	setup(parent);

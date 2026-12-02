@@ -11,6 +11,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "plugins/plugins_archive.h"
 #include "api/api_common.h"
 #include "core/application.h"
+#include "core/core_settings.h"
+#include "core/launcher.h"
+#include "storage/localstorage.h"
 #include "data/data_changes.h"
 #include "data/data_peer_id.h"
 #include "data/data_session.h"
@@ -27,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "window/window_session_controller.h"
 
 #include <QtCore/QCryptographicHash>
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
@@ -47,6 +51,7 @@ namespace {
 constexpr auto kExampleFileName = "example.js";
 constexpr auto kStateFileName = "state.json";
 constexpr auto kLogLinesLimit = 500;
+constexpr auto kSafeModePreference = "m3e/plugins/safe-mode";
 
 // m3eGram: bot-api style signed peer id -> tdesktop PeerId
 // (>= 0: user, <= -1000000000000: channel, otherwise: chat).
@@ -86,13 +91,37 @@ QString Manager::pluginsFolder() const {
 	return _folder;
 }
 
+bool Manager::safeModeActive() const {
+	return _safeMode;
+}
+
+bool Manager::safeModeOnStartup() const {
+	return Core::App().settings().readPref<bool>(kSafeModePreference, false);
+}
+
+void Manager::setSafeModeOnStartup(bool enabled) {
+	if (safeModeOnStartup() != enabled) {
+		Core::App().settings().writePref<bool>(kSafeModePreference, enabled);
+		Local::writeSettings();
+	}
+}
+
+QString Manager::logText() const {
+	return _logLines.join(u'\n');
+}
+
 void Manager::init() {
 	if (_inited) {
 		return;
 	}
 	_inited = true;
-	_nam = std::make_unique<QNetworkAccessManager>();
 	ensureFolder();
+	_safeMode = Core::Launcher::Instance().withoutPlugins()
+		|| safeModeOnStartup();
+	if (_safeMode) {
+		return;
+	}
+	_nam = std::make_unique<QNetworkAccessManager>();
 
 	// m3eGram: Python plugin runtime (shared interpreter + bundled SDK).
 	const auto sdkFolder = _folder + u"/sdk"_q;
@@ -105,6 +134,7 @@ void Manager::init() {
 	QString pythonError;
 	if (!PythonRuntime::EnsureRuntime(sdkFolder, &pythonError)
 		&& !pythonError.contains(u"not downloaded"_q)) {
+		appendLog(u"Python"_q, u"error"_q, pythonError);
 		qWarning() << "[plugins] python:" << pythonError;
 	}
 
@@ -320,12 +350,15 @@ void Manager::scan() {
 		const auto suffix = QFileInfo(fileName).suffix().toLower();
 		if (suffix != u"js"_q) {
 			scanPythonPlugin(descriptor, dir.filePath(fileName));
+			if (descriptor.loadFailed) {
+				appendLog(fileName, u"error"_q, descriptor.error);
+			}
 			_descriptors.push_back(std::move(descriptor));
 			continue;
 		}
 
 		auto runtime = std::make_unique<Runtime>();
-		auto bridge = std::make_unique<Bridge>(runtime.get(), u"scan"_q);
+		auto bridge = std::make_unique<Bridge>(runtime.get(), fileName);
 		bridge->setState(descriptor.state.settings, descriptor.state.storage);
 		bridge->install();
 		QFile file(dir.filePath(fileName));
@@ -364,6 +397,12 @@ void Manager::scan() {
 				descriptor.meta.name = descriptor.meta.id;
 			}
 			descriptor.hasInstance = map.value(u"hasInstance"_q).toBool();
+		}
+		if (descriptor.loadFailed) {
+			const auto detail = runtime->lastError();
+			appendLog(fileName, u"error"_q, detail.isEmpty()
+				? descriptor.error
+				: detail);
 		}
 		_descriptors.push_back(std::move(descriptor));
 	}
@@ -507,11 +546,11 @@ void Manager::scanPythonMetadata(PluginDescriptor &descriptor) {
 }
 
 void Manager::loadOne(PluginDescriptor &descriptor) {
+	if (!descriptor.hasInstance) {
+		return;
+	}
 	unloadOne(descriptor.fileName);
 	if (descriptor.python) {
-		if (!descriptor.hasInstance) {
-			return;
-		}
 		if (!PythonRuntime::Available()) {
 			// Interpreter not ready (usually not downloaded yet): defer
 			// instead of failing - ensurePythonRuntime() retries later.
@@ -541,7 +580,9 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 				: error);
 			return;
 		}
-		python->callInstance(u"onAppEvent"_q, u"start"_q);
+		const auto startedEvent = python->callInstance(
+			u"onAppEvent"_q,
+			u"start"_q).toMap();
 		Loaded loaded;
 		loaded.fileName = descriptor.fileName;
 		loaded.id = descriptor.meta.id;
@@ -550,10 +591,10 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 		_loaded.push_back(std::move(loaded));
 		descriptor.loadFailed = false;
 		descriptor.error = QString();
-		return;
-	}
-	if (!descriptor.hasInstance) {
-		// Nothing to load (registration only, e.g. metadata-only files).
+		if (const auto error = startedEvent.value(u"__error__"_q).toString();
+			!error.isEmpty()) {
+			recordError(descriptor.fileName, error);
+		}
 		return;
 	}
 	auto runtime = std::make_unique<Runtime>();
@@ -781,6 +822,9 @@ void Manager::loadPendingPython() {
 	for (auto &descriptor : _descriptors) {
 		if (descriptor.pythonMetadataPending) {
 			scanPythonMetadata(descriptor);
+			if (descriptor.loadFailed) {
+				appendLog(descriptor.fileName, u"error"_q, descriptor.error);
+			}
 		}
 	}
 	for (const auto &fileName : pending) {
@@ -824,6 +868,9 @@ void Manager::setEnabled(const QString &fileName, bool enabled) {
 }
 
 void Manager::reload() {
+	if (_safeMode) {
+		return;
+	}
 	unloadAll();
 	loadState();
 	scan();
@@ -977,7 +1024,22 @@ Manager::Loaded *Manager::findLoaded(const QString &pluginId) {
 	return nullptr;
 }
 
+void Manager::appendLog(
+		const QString &fileName,
+		const QString &level,
+		const QString &text) {
+	_logLines.push_back(u"%1  [%2] %3\n%4"_q.arg(
+		QDateTime::currentDateTime().toString(u"HH:mm:ss"_q),
+		level,
+		fileName,
+		text));
+	if (_logLines.size() > kLogLinesLimit) {
+		_logLines.removeFirst();
+	}
+}
+
 void Manager::recordError(const QString &fileName, const QString &error) {
+	appendLog(fileName, u"error"_q, error);
 	qInfo() << "[plugins]" << fileName << ":" << error;
 	if (const auto descriptor = findDescriptor(fileName)) {
 		descriptor->loadFailed = true;
@@ -1049,7 +1111,10 @@ void Manager::onNewMessage(
 			const auto result = loaded.python->callInstance(
 				u"onMessageReceived"_q,
 				params);
-			Q_UNUSED(result);
+			const auto error = result.toMap().value(u"__error__"_q).toString();
+			if (!error.isEmpty()) {
+				recordError(loaded.fileName, error);
+			}
 			continue;
 		}
 		const DispatchGuard guard(loaded.runtime.get());
@@ -1317,10 +1382,8 @@ QVariant Manager::hostCallFromPlugin(
 	} else if (method == u"console.log") {
 		const auto level = args.value(u"level"_q).toString();
 		const auto text = args.value(u"text"_q).toString();
-		_logLines.push_back(u"[%1] %2"_q.arg(pluginId, text));
-		if (_logLines.size() > kLogLinesLimit) {
-			_logLines.erase(_logLines.begin());
-		}
+		const auto loaded = findLoaded(pluginId);
+		appendLog(loaded ? loaded->fileName : pluginId, level, text);
 		if (level == u"error") {
 			qWarning() << "[plugins]" << pluginId << ":" << text;
 		} else {
@@ -1432,6 +1495,11 @@ bool Manager::processOutgoingMessage(
 			const auto map = result.typeId() == QMetaType::QVariantMap
 				? result.toMap()
 				: QVariantMap();
+			if (const auto error = map.value(u"__error__"_q).toString();
+				!error.isEmpty()) {
+				recordError(loaded.fileName, error);
+				continue;
+			}
 			const auto strategy = map.value(u"strategy"_q).toInt();
 			if (strategy == 1 /* HookStrategy.Cancel */) {
 				cancelled = true;

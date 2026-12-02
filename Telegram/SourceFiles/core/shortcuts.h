@@ -59,6 +59,8 @@ enum class Command {
 	ShowFolder4,
 	ShowFolder5,
 	ShowFolder6,
+	ShowFolder7,
+	ShowFolder8,
 	ShowFolderLast,
 
 	FolderNext,
@@ -105,6 +107,8 @@ enum class Command {
 	Command::ShowFolder4,
 	Command::ShowFolder5,
 	Command::ShowFolder6,
+	Command::ShowFolder7,
+	Command::ShowFolder8,
 	Command::ShowFolderLast,
 };
 

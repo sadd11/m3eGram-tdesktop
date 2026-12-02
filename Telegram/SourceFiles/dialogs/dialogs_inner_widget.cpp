@@ -6462,12 +6462,12 @@ void InnerWidget::setupShortcuts() {
 			for (const auto &[command, index] : folders) {
 				const auto select = (command == Command::ShowFolderLast)
 					? (filtersCount - 1)
-					: std::clamp(index, 0, filtersCount - 1);
+					: index;
 				request->check(command) && request->handle([=] {
-					if (select <= filtersCount) {
-						_controller->setActiveChatsFilter(
-							filters->lookupId(select));
+					if (select < 0 || select >= filtersCount) {
+						return false;
 					}
+					_controller->setActiveChatsFilter(filters->lookupId(select));
 					return true;
 				});
 			}

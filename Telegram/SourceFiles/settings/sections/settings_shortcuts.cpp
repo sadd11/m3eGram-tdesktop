@@ -97,6 +97,8 @@ struct Labeled {
 		{ C::ShowFolder4, folder(4) },
 		{ C::ShowFolder5, folder(5) },
 		{ C::ShowFolder6, folder(6) },
+		{ C::ShowFolder7, folder(7) },
+		{ C::ShowFolder8, folder(8) },
 		{ C::ShowFolderLast, tr::lng_shortcuts_show_folder_last() },
 		{ C::FolderNext, tr::lng_shortcuts_folder_next() },
 		{ C::FolderPrevious, tr::lng_shortcuts_folder_previous() },

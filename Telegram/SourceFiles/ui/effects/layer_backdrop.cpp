@@ -38,20 +38,35 @@ auto CapturingDepth = 0;
 	return QColor(16, 16, 16, alpha);
 }
 
-[[nodiscard]] QImage ProcessBackground(QImage image, int alpha, int scale) {
+[[nodiscard]] QImage ProcessBackground(
+		QImage image,
+		int alpha,
+		int scale,
+		std::optional<int> panelStrength = std::nullopt) {
 	const auto size = image.size();
 	auto p = QPainter(&image);
 	p.fillRect(
 		QRect(QPoint(), image.size() / image.devicePixelRatio()),
 		OverlayColor(alpha));
 	p.end();
+	const auto smallSize = (size / scale).expandedTo(QSize(1, 1));
+	const auto maxPanelRadius = std::min({
+		36,
+		smallSize.width() - 1,
+		smallSize.height() - 1,
+	});
+	const auto radius = panelStrength
+		? std::min(maxPanelRadius, std::max(
+			1,
+			(maxPanelRadius * *panelStrength + 75) / 150))
+		: 24;
 	return Images::DitherImage(
 		Images::BlurLargeImage(
 			std::move(image).scaled(
-				size / scale,
+				smallSize,
 				Qt::IgnoreAspectRatio,
 				Qt::SmoothTransformation),
-			24).scaled(
+			radius).scaled(
 				size,
 				Qt::IgnoreAspectRatio,
 				Qt::SmoothTransformation));
@@ -223,14 +238,14 @@ LayerBackdrop::LayerBackdrop(
 	) | rpl::on_next([=](QSize size) {
 		if (_mode == Mode::Layer) {
 			checkStale();
-		} else if (_owner->isVisible() && !size.isEmpty()) {
+		} else if (_panelStrength && _owner->isVisible() && !size.isEmpty()) {
 			_timer.callOnce(kCachePanelResizeTimeout);
 		}
 	}, _lifetime);
 
 	style::PaletteChanged(
 	) | rpl::on_next([=] {
-		checkStale();
+		invalidate();
 	}, _lifetime);
 }
 
@@ -268,6 +283,20 @@ bool LayerBackdrop::started() const {
 void LayerBackdrop::invalidate() {
 	++_generation;
 	checkStale();
+}
+
+void LayerBackdrop::setPanelStrength(int strength) {
+	Expects(_mode == Mode::Panel);
+	if (_panelStrength == strength) {
+		return;
+	}
+	_panelStrength = strength;
+	_image = QImage();
+	if (!strength) {
+		_timer.cancel();
+	}
+	invalidate();
+	_owner->update();
 }
 
 void LayerBackdrop::paint(QPainter &p) const {
@@ -308,7 +337,9 @@ void LayerBackdrop::checkStale() {
 		if (!started()) {
 			return;
 		}
-	} else if (!_owner->isVisible() || _owner->size().isEmpty()) {
+	} else if (!_panelStrength
+		|| !_owner->isVisible()
+		|| _owner->size().isEmpty()) {
 		return;
 	}
 	const auto ratio = style::DevicePixelRatio();
@@ -329,7 +360,9 @@ void LayerBackdrop::checkCache() {
 	if (_caching || _timer.isActive()) {
 		return;
 	} else if (_mode == Mode::Panel
-		&& (!_owner->isVisible() || _owner->size().isEmpty())) {
+		&& (!_panelStrength
+			|| !_owner->isVisible()
+			|| _owner->size().isEmpty())) {
 		return;
 	}
 	const auto now = crl::now();
@@ -349,27 +382,41 @@ void LayerBackdrop::cache() {
 	const auto alpha = _overlayAlpha(night);
 	const auto scale = style::ConvertScale(4);
 	const auto generation = _generation;
+	const auto strength = (_mode == Mode::Panel)
+		? std::make_optional(_panelStrength)
+		: std::nullopt;
 	auto image = _capture();
 	if (image.isNull()) {
 		_caching = false;
 		return;
 	}
 	crl::async([=, image = std::move(image)]() mutable {
-		auto result = ProcessBackground(std::move(image), alpha, scale);
+		auto result = ProcessBackground(std::move(image), alpha, scale, strength);
 		crl::on_main([=, result = std::move(result)]() mutable {
 			if (const auto strong = weak.get()) {
-				strong->ready(std::move(result), night, generation);
+				strong->ready(
+					std::move(result),
+					night,
+					generation,
+					strength.value_or(0));
 			}
 		});
 	});
 }
 
-void LayerBackdrop::ready(QImage image, bool night, int generation) {
+void LayerBackdrop::ready(
+		QImage image,
+		bool night,
+		int generation,
+		int strength) {
 	_caching = false;
 
 	const auto required = _owner->size() * style::DevicePixelRatio();
 	if (_mode == Mode::Panel) {
-		if (image.size() == required && night == IsNightMode()) {
+		if (_panelStrength
+			&& strength == _panelStrength
+			&& image.size() == required
+			&& night == IsNightMode()) {
 			_image = std::move(image);
 			_night = night;
 			_readyGeneration = generation;

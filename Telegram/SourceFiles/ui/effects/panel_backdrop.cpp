@@ -9,6 +9,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
+PanelBackdrop::PanelBackdrop(rpl::producer<int> strengths) {
+	if (strengths) {
+		std::move(strengths) | rpl::on_next([=](int strength) {
+			_strength = strength;
+			if (_backdrop) {
+				_backdrop->setPanelStrength(strength);
+			}
+		}, _strengthLifetime);
+	}
+}
+
 void PanelBackdrop::setCapture(not_null<RpWidget*> owner, Fn<QImage()> capture) {
 	_capture = std::move(capture);
 	if (_capture) {
@@ -24,6 +35,7 @@ void PanelBackdrop::setCapture(not_null<RpWidget*> owner, Fn<QImage()> capture) 
 				},
 				[](bool) { return 0; },
 				LayerBackdrop::Mode::Panel);
+			_backdrop->setPanelStrength(_strength);
 			_createdFor = owner;
 			owner->geometryValue() | rpl::on_next([=] {
 				invalidate();
@@ -52,14 +64,21 @@ bool PanelBackdrop::ensureStarted() {
 	return _backdrop->started();
 }
 
+bool PanelBackdrop::explicitlyDisabled() const {
+	return _backdrop.has_value() && !_strength;
+}
+
 void PanelBackdrop::paint(QPainter &p) const {
 	if (_backdrop) {
 		_backdrop->paint(p);
 	}
 }
 
-PanelBackdropWidget::PanelBackdropWidget(not_null<QWidget*> parent)
-: RpWidget(parent) {
+PanelBackdropWidget::PanelBackdropWidget(
+	not_null<QWidget*> parent,
+	rpl::producer<int> strengths)
+: RpWidget(parent)
+, _backdrop(std::move(strengths)) {
 }
 
 void PanelBackdropWidget::setCapture(Fn<QImage()> capture) {
@@ -93,7 +112,7 @@ void PanelBackdropWidget::paintEvent(QPaintEvent *e) {
 	}
 	if (_tint && _tintAlpha > 0) {
 		auto color = (*_tint)->c;
-		color.setAlpha(_tintAlpha);
+		color.setAlpha(_backdrop.explicitlyDisabled() ? 255 : _tintAlpha);
 		p.fillRect(rect(), color);
 	}
 	if (_contentPainter) {

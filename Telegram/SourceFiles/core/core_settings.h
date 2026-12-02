@@ -1220,5 +1220,18 @@ private:
 void SetLiveBackgroundEnabled(bool enabled);
 [[nodiscard]] rpl::event_stream<> &liveBackgroundChanges();
 
+enum class ChatBlurTarget {
+	Composer,
+	Pinned,
+	Topics,
+};
+
+inline constexpr auto kDefaultChatBlurStrength = 100;
+inline constexpr auto kMaxChatBlurStrength = 150;
+
+[[nodiscard]] int ChatBlurStrength(ChatBlurTarget target);
+[[nodiscard]] rpl::producer<int> ChatBlurStrengthValue(ChatBlurTarget target);
+void SetChatBlurStrength(ChatBlurTarget target, int strength);
+
 } // namespace Core
 

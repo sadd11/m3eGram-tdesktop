@@ -2233,7 +2233,10 @@ void Widget::changeOpenedForum(Data::Forum *forum, anim::type animated) {
 		cancelSearch({ .forceFullCancel = true });
 		closeChildList(anim::type::instant);
 		_openedForum = forum;
-		_forumBackdrop = forum ? std::make_unique<Ui::PanelBackdrop>() : nullptr;
+		_forumBackdrop = forum
+			? std::make_unique<Ui::PanelBackdrop>(
+				Core::ChatBlurStrengthValue(Core::ChatBlurTarget::Topics))
+			: nullptr;
 		if (_forumBackdrop) {
 			_forumBackdrop->setCapture(this, [=] {
 				return Window::SectionWidget::CaptureBackground(

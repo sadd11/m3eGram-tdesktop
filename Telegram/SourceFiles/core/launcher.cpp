@@ -588,6 +588,10 @@ QByteArray Launcher::instanceHash() const {
 	return Result;
 }
 
+bool Launcher::withoutPlugins() const {
+	return _withoutPlugins;
+}
+
 void Launcher::processArguments() {
 	enum class KeyFormat {
 		NoValues,
@@ -597,6 +601,7 @@ void Launcher::processArguments() {
 	auto parseMap = std::map<QByteArray, KeyFormat> {
 		{ "-debug"          , KeyFormat::NoValues },
 		{ "-testagent"      , KeyFormat::NoValues },
+		{ "-no-plugins"    , KeyFormat::NoValues },
 		{ Platform::kUntranslocatedArgument, KeyFormat::NoValues },
 		{ "-key"            , KeyFormat::OneValue },
 		{ "-autostart"      , KeyFormat::NoValues },
@@ -640,6 +645,7 @@ void Launcher::processArguments() {
 	}
 
 	static const auto RegExp = QRegularExpression("[^a-z0-9\\-_]");
+	_withoutPlugins = parseResult.contains("-no-plugins");
 	gTestAgent = parseResult.contains("-testagent");
 	gDebugMode = parseResult.contains("-debug") || gTestAgent;
 	gKeyFile = parseResult

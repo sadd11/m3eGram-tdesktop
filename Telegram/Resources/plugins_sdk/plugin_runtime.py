@@ -213,7 +213,7 @@ def load_plugin(token, module_name, code, extra_paths):
         spec = importlib.util.spec_from_loader(module_name, loader=None)
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
-        exec(compile(code, module_name, "exec"), module.__dict__)
+        exec(compile(code, token, "exec"), module.__dict__)
     except Exception:
         if module is not None:
             sys.modules.pop(module_name, None)
@@ -310,6 +310,13 @@ def _normalize_hook_result(result, fallback_params):
 
 
 def _call_instance(token, method, arg_json):
+    try:
+        return _dispatch_instance(token, method, arg_json)
+    except Exception:
+        return dumps({"__error__": traceback.format_exc(limit=8)})
+
+
+def _dispatch_instance(token, method, arg_json):
     try:
         arg = loads(arg_json)
     except Exception:

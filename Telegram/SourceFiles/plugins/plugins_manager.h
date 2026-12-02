@@ -75,6 +75,10 @@ public:
 		return _descriptors;
 	}
 	[[nodiscard]] QString pluginsFolder() const;
+	[[nodiscard]] bool safeModeActive() const;
+	[[nodiscard]] bool safeModeOnStartup() const;
+	void setSafeModeOnStartup(bool enabled);
+	[[nodiscard]] QString logText() const;
 
 	void setEnabled(const QString &fileName, bool enabled);
 	void reload();
@@ -176,6 +180,7 @@ private:
 		not_null<HistoryItem*> item);
 	[[nodiscard]] int indexOfAccount(not_null<Main::Account*> account) const;
 	void recordError(const QString &fileName, const QString &error);
+	void appendLog(const QString &fileName, const QString &level, const QString &text);
 	void resolveForPlugin(
 		const QString &pluginId,
 		const QString &asyncId,
@@ -191,7 +196,7 @@ private:
 	std::vector<PluginDescriptor> _descriptors;
 	std::vector<Loaded> _loaded;
 	std::map<QString, PluginState> _state;
-	std::vector<QString> _logLines;
+	QStringList _logLines;
 	QString _folder;
 	rpl::event_stream<> _changed;
 	std::unordered_map<Main::Account*, std::shared_ptr<AccountSub>> _accountSubs;
@@ -201,6 +206,7 @@ private:
 	bool _pythonEnsuring = false;
 	int _asyncCounter = 0;
 	bool _inited = false;
+	bool _safeMode = false;
 
 };
 

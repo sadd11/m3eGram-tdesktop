@@ -47,7 +47,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
-#include "platform/platform_specific.h"
 #include "settings/settings_builder.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/sections/settings_advanced.h"
@@ -62,7 +61,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "settings/sections/settings_notifications.h"
 #include "settings/settings_power_saving.h"
 #include "settings/sections/settings_premium.h"
-#include "settings/sections/settings_plugins.h" // m3eGram
+#include "settings/sections/settings_m3egram.h"
 #include "settings/sections/settings_privacy_security.h"
 #include "settings/settings_scale_preview.h"
 #include "storage/localstorage.h"
@@ -92,13 +91,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QWindow>
-#include <QtWidgets/QApplication>
 
 #include "styles/style_chat_helpers.h"
 #include "styles/style_info.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
+
+#include <QtGui/QIcon>
 
 namespace Settings {
 namespace {
@@ -491,28 +491,6 @@ void BuildSectionButtons(SectionBuilder &builder) {
 	});
 }
 
-// m3eGram: switch for the live background (real-time blur behind translucent
-// windows, e.g. the media viewer).
-void SetupLiveBackground(not_null<Ui::VerticalLayout*> container) {
-	const auto button = AddButtonWithIcon(
-		container,
-		rpl::single(QString::fromUtf16(u"\u0416\u0438\u0432\u043e\u0439 \u0444\u043e\u043d (\u0440\u0430\u0437\u043c\u044b\u0442\u0438\u0435 \u0432 \u0440\u0435\u0430\u043b\u044c\u043d\u043e\u043c \u0432\u0440\u0435\u043c\u0435\u043d\u0438)")),
-		st::settingsButtonNoIcon
-	)->toggleOn(rpl::single(Core::LiveBackgroundEnabled()));
-	button->toggledValue(
-	) | rpl::on_next([=](bool enabled) {
-		Core::SetLiveBackgroundEnabled(enabled);
-		// m3eGram: reapply the blur attribute to already-open windows and
-		// repaint so the translucent wallpaper picks the change up at once.
-		for (const auto widget : QApplication::topLevelWidgets()) {
-			if (widget->isWindow()) {
-				Platform::SetWindowLiveBlur(widget, enabled);
-				widget->update();
-			}
-		}
-	}, button->lifetime());
-}
-
 void BuildInterfaceScale(SectionBuilder &builder) {
 	if (!HasInterfaceScale()) {
 		return;
@@ -525,7 +503,6 @@ void BuildInterfaceScale(SectionBuilder &builder) {
 		const auto window = &ctx.controller->window();
 		auto wrap = object_ptr<Ui::VerticalLayout>(ctx.container);
 		SetupInterfaceScale(window, wrap.data());
-		SetupLiveBackground(wrap.data());
 		return SectionBuilder::WidgetToAdd{ .widget = std::move(wrap) };
 	}, [] {
 		return SearchEntry{
@@ -538,24 +515,31 @@ void BuildInterfaceScale(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
-// m3eGram: user plugins section (exteraGram-style plugin system).
-void BuildPluginsSection(SectionBuilder &builder) {
+void BuildM3eGramSection(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
-
-	builder.addSectionButton({
-		.title = tr::lng_m3e_plugins_title(),
-		.targetSection = PluginsId(),
-		.icon = { &st::menuIconManage },
-		.keywords = {
-			u"plugins"_q,
-			u"plugin"_q,
-			u"плагины"_q,
-			u"расширения"_q,
-			u"extera"_q,
-		},
+	const auto button = builder.addSectionButton({
+		.title = tr::lng_m3e_settings_title(),
+		.targetSection = M3eGramId(),
+		.keywords = { u"m3egram"_q, u"custom"_q },
 	});
-
+	if (button) {
+		const auto icon = Ui::CreateChild<Ui::RpWidget>(button);
+		const auto side = style::ConvertScale(24);
+		icon->setAttribute(Qt::WA_TransparentForMouseEvents);
+		icon->resize(side, side);
+		icon->paintOn([=, image = QIcon(u":/gui/art/m3egram_icon.png"_q)](
+				QPainter &p) {
+			image.paint(&p, icon->rect());
+		});
+		button->sizeValue() | rpl::on_next([=](QSize size) {
+			icon->moveToLeft(
+				st::settingsButton.iconLeft,
+				(size.height() - icon->height()) / 2,
+				size.width());
+		}, icon->lifetime());
+		icon->show();
+	}
 	builder.addSkip();
 }
 
@@ -818,7 +802,7 @@ void Main::setupContent() {
 		BuildSectionButtons(builder);
 		builder.addSkip();
 		BuildInterfaceScale(builder);
-		BuildPluginsSection(builder); // m3eGram: user plugins.
+		BuildM3eGramSection(builder);
 		BuildPremiumSection(builder);
 		BuildHelpSection(builder);
 
