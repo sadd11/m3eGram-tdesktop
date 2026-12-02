@@ -11898,7 +11898,6 @@ QImage HistoryWidget::capturePanelBackdrop(QRect rect) {
 		|| rect.height() > height()) {
 		return QImage();
 	}
-	SendPendingMoveResizeEvents(this);
 	auto image = Window::SectionWidget::CaptureBackground(
 		controller(),
 		controller()->currentChatTheme(),

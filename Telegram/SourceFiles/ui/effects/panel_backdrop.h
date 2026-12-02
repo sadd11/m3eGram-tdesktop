@@ -25,8 +25,7 @@ public:
 	void setCapture(not_null<RpWidget*> owner, Fn<QImage()> capture);
 	void invalidate();
 
-	// Starts the synchronous capture+blur once, when the owner has a real
-	// size. Returns whether the backdrop has something to paint.
+	// Schedules a refresh and returns whether the current size has a backdrop.
 	[[nodiscard]] bool ensureStarted();
 	void paint(QPainter &p) const;
 
@@ -34,7 +33,6 @@ private:
 	std::optional<Ui::LayerBackdrop> _backdrop;
 	rpl::lifetime _geometryLifetime;
 	Fn<QImage()> _capture;
-	RpWidget *_owner = nullptr;
 	RpWidget *_createdFor = nullptr;
 
 };

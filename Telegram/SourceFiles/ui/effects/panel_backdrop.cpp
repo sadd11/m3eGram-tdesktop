@@ -10,7 +10,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Ui {
 
 void PanelBackdrop::setCapture(not_null<RpWidget*> owner, Fn<QImage()> capture) {
-	_owner = owner;
 	_capture = std::move(capture);
 	if (_capture) {
 		// The capture lambda resolves _capture at call time, but the owner
@@ -46,14 +45,10 @@ void PanelBackdrop::invalidate() {
 }
 
 bool PanelBackdrop::ensureStarted() {
-	if (!_backdrop || !_owner) {
+	if (!_backdrop) {
 		return false;
 	}
-	// start() captures and blurs synchronously once; later refreshes go
-	// through the debounced async path of LayerBackdrop.
-	if (!_backdrop->started() && !_owner->size().isEmpty()) {
-		_backdrop->start();
-	}
+	_backdrop->start();
 	return _backdrop->started();
 }
 

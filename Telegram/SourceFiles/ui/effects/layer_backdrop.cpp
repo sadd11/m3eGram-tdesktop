@@ -23,6 +23,7 @@ namespace {
 
 constexpr auto kCacheBackgroundFastTimeout = crl::time(200);
 constexpr auto kCachePanelTimeout = crl::time(50);
+constexpr auto kCachePanelResizeTimeout = crl::time(150);
 constexpr auto kCacheBackgroundFullTimeout = crl::time(1000);
 constexpr auto kFadeBackgroundDuration = crl::time(200);
 
@@ -219,8 +220,12 @@ LayerBackdrop::LayerBackdrop(
 , _mode(mode)
 , _timer([=] { checkCache(); }) {
 	_owner->sizeValue(
-	) | rpl::on_next([=] {
-		checkStale();
+	) | rpl::on_next([=](QSize size) {
+		if (_mode == Mode::Layer) {
+			checkStale();
+		} else if (_owner->isVisible() && !size.isEmpty()) {
+			_timer.callOnce(kCachePanelResizeTimeout);
+		}
 	}, _lifetime);
 
 	style::PaletteChanged(
@@ -230,7 +235,11 @@ LayerBackdrop::LayerBackdrop(
 }
 
 void LayerBackdrop::start() {
-	start(_capture());
+	if (_mode == Mode::Panel) {
+		checkStale();
+	} else {
+		start(_capture());
+	}
 }
 
 void LayerBackdrop::start(QImage image) {
@@ -251,7 +260,9 @@ void LayerBackdrop::start(QImage image) {
 }
 
 bool LayerBackdrop::started() const {
-	return !_image.isNull();
+	return !_image.isNull()
+		&& (_mode == Mode::Layer
+			|| _image.size() == _owner->size() * style::DevicePixelRatio());
 }
 
 void LayerBackdrop::invalidate() {
@@ -293,7 +304,11 @@ rpl::producer<> LayerBackdrop::changes() const {
 }
 
 void LayerBackdrop::checkStale() {
-	if (!started()) {
+	if (_mode == Mode::Layer) {
+		if (!started()) {
+			return;
+		}
+	} else if (!_owner->isVisible() || _owner->size().isEmpty()) {
 		return;
 	}
 	const auto ratio = style::DevicePixelRatio();
@@ -312,6 +327,9 @@ void LayerBackdrop::checkStale() {
 
 void LayerBackdrop::checkCache() {
 	if (_caching || _timer.isActive()) {
+		return;
+	} else if (_mode == Mode::Panel
+		&& (!_owner->isVisible() || _owner->size().isEmpty())) {
 		return;
 	}
 	const auto now = crl::now();
