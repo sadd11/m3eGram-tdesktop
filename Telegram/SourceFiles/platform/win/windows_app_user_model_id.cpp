@@ -156,31 +156,27 @@ void CheckPinned() {
 		LOG(("Checking %1").arg(QString::fromStdWString(fname)));
 		if (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
 			continue;
-		} else {
-			DWORD attributes = GetFileAttributes(fname.c_str());
-			if (attributes >= 0xFFFFFFF) {
-				continue; // file does not exist
-			}
+		}
 
-			auto shellLink = base::WinRT::TryCreateInstance<IShellLink>(
-				CLSID_ShellLink);
-			if (!shellLink) {
-				continue;
-			}
+		auto shellLink = base::WinRT::TryCreateInstance<IShellLink>(
+			CLSID_ShellLink);
+		if (!shellLink) {
+			continue;
+		}
 
-			auto persistFile = shellLink.try_as<IPersistFile>();
-			if (!persistFile) {
-				continue;
-			}
+		auto persistFile = shellLink.try_as<IPersistFile>();
+		if (!persistFile) {
+			continue;
+		}
 
-			auto hr = persistFile->Load(fname.c_str(), STGM_READWRITE);
-			if (!SUCCEEDED(hr)) continue;
+		auto hr = persistFile->Load(fname.c_str(), STGM_READWRITE);
+		if (!SUCCEEDED(hr)) {
+			continue;
+		}
 
-			WCHAR dst[kMaxFileLen] = {};
-			hr = shellLink->GetPath(dst, kMaxFileLen, nullptr, 0);
-			if (!SUCCEEDED(hr)) continue;
-
-			if (GetUniqueFileId(dst) != srcid) {
+		WCHAR dst[kMaxFileLen] = {};
+		hr = shellLink->GetPath(dst, kMaxFileLen, nullptr, 0);
+		if (!SUCCEEDED(hr) || GetUniqueFileId(dst) != srcid) {
 			continue;
 		}
 		auto propertyStore = shellLink.try_as<IPropertyStore>();

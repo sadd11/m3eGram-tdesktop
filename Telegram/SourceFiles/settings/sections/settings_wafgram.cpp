@@ -445,7 +445,10 @@ void AddGlassPreview(
 		const auto height = style::ConvertScale(34);
 		const auto width = std::min(
 			style::ConvertScale(230), std::max(0, viewport.width() - 2 * inset));
-		const auto round = Ui::BubbleCornerRounding::Large;
+		auto rounding = Ui::BubbleRounding();
+		rounding.topLeft = rounding.topRight
+			= rounding.bottomLeft = rounding.bottomRight
+			= Ui::BubbleCornerRounding::Large;
 		const auto bubble = [&](bool out) {
 			const auto area = QRect(
 				out ? viewport.width() - inset - width : inset,
@@ -455,9 +458,9 @@ void AddGlassPreview(
 			const auto tint = (out ? st::msgOutBg : st::msgInBg)->c;
 			const auto text = (out ? st::historyTextOutFg : st::historyTextInFg)->c;
 			if (settings->enabled && (out ? settings->outgoing : settings->incoming)) {
-				Ui::PaintGlassBubble(p, {
+				const auto glass = Ui::GlassBubble{
 					.geometry = area,
-					.rounding = { round, round, round, round },
+					.rounding = rounding,
 					.wallpaper = *softened,
 					.viewport = viewport,
 					.tint = tint,
@@ -467,7 +470,8 @@ void AddGlassPreview(
 						: settings->tint,
 					.highlight = settings->highlight,
 					.outline = settings->outline,
-				});
+				};
+				Ui::PaintGlassBubble(p, glass);
 			} else {
 				p.setPen(Qt::NoPen);
 				p.setBrush(tint);
