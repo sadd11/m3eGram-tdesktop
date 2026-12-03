@@ -1185,7 +1185,7 @@ index b067d4d..f2b7bc4 100644
  
  #include <QtWidgets/QApplication>
  #include <QtGui/QWindow>
-@@ -149,6 +151,33 @@ QImage GrabWidgetToImage(not_null<QWidget*> target, QRect rect, QColor bg) {
+@@ -149,6 +151,41 @@ QImage GrabWidgetToImage(not_null<QWidget*> target, QRect rect, QColor bg) {
  	return result;
  }
  
@@ -1201,8 +1201,16 @@ index b067d4d..f2b7bc4 100644
 +		Qt::IgnoreAspectRatio,
 +		Qt::SmoothTransformation);
 +	small.setDevicePixelRatio(1.);
++	// BlurLargeImage preserves alpha. Flatten the snapshot first so sharp
++	// transparency edges cannot reveal the unblurred widgets underneath.
++	auto opaque = QImage(small.size(), QImage::Format_RGB32);
++	opaque.fill(st::windowBg->c.rgb());
++	{
++		auto painter = QPainter(&opaque);
++		painter.drawImage(QPoint(), small);
++	}
 +	return QPixmap::fromImage(
-+		Images::BlurLargeImage(std::move(small), radius));
++		Images::BlurLargeImage(std::move(opaque), radius));
 +}
 +
 +QPixmap BlurredWidgetBackdrop(
