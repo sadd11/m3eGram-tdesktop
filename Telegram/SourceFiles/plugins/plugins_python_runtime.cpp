@@ -556,6 +556,7 @@ bool PythonRuntime::EnsureSdkExtracted(const QString &folder) {
 		u"file_utils.py"_q,
 		u"hook_utils.py"_q,
 		u"android_utils.py"_q,
+		u"desktop_android.py"_q,
 		u"ui/__init__.py"_q,
 		u"ui/settings.py"_q,
 	};

@@ -6,6 +6,7 @@
     <file alias="file_utils.py">../plugins_sdk/file_utils.py</file>
     <file alias="hook_utils.py">../plugins_sdk/hook_utils.py</file>
     <file alias="android_utils.py">../plugins_sdk/android_utils.py</file>
+    <file alias="desktop_android.py">../plugins_sdk/desktop_android.py</file>
     <file alias="ui/__init__.py">../plugins_sdk/ui/__init__.py</file>
     <file alias="ui/settings.py">../plugins_sdk/ui/settings.py</file>
   </qresource>

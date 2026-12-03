@@ -365,11 +365,17 @@ void Manager::scan() {
 		if (file.open(QIODevice::ReadOnly)) {
 			const auto code = file.readAll();
 			const DispatchGuard guard(runtime.get());
+			const auto base = QFileInfo(fileName).completeBaseName();
+			const auto converted = dir.exists(base + u".converted.log"_q);
+			const auto hasOriginal = dir.exists(base + u".plugin"_q)
+				|| dir.exists(base + u".py"_q);
+			if (hasOriginal && !runtime->checkSyntax(code, fileName)) {
+				// Prefer the original Python source over a broken converter output.
+				continue;
+			}
 			if (!runtime->eval(code, fileName)) {
 				descriptor.loadFailed = true;
-				const auto logFile = QFileInfo(fileName).completeBaseName()
-					+ u".converted.log"_q;
-				descriptor.error = dir.exists(logFile)
+				descriptor.error = converted
 					? tr::lng_m3e_plugins_conversion_error(tr::now)
 					: runtime->lastError();
 			}

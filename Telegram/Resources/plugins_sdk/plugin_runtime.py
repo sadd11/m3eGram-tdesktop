@@ -111,31 +111,68 @@ def _requires_android(module_name):
     )
 
 
+_DESKTOP_ANDROID_IMPORTS = {
+    "android.app": {"AlertDialog"},
+    "android.widget": {"Toast"},
+}
+
+
+class _AndroidPort(ast.NodeTransformer):
+    def __init__(self):
+        self.unsupported = None
+
+    def visit_Module(self, node):
+        self._top_level = set(node.body)
+        return self.generic_visit(node)
+
+    def _unsupported(self, node, name):
+        if self.unsupported is None and node in self._top_level:
+            self.unsupported = name
+
+    def visit_Import(self, node):
+        for alias in node.names:
+            if _requires_android(alias.name):
+                self._unsupported(node, alias.name)
+        return node
+
+    def visit_ImportFrom(self, node):
+        module = node.module or ""
+        if node.level or not _requires_android(module):
+            return node
+        supported = _DESKTOP_ANDROID_IMPORTS.get(module, set())
+        for alias in node.names:
+            if alias.name not in supported:
+                self._unsupported(node, f"{module}.{alias.name}")
+                return node
+        replacement = ast.ImportFrom(
+            module="desktop_android", names=node.names, level=0)
+        return ast.copy_location(replacement, node)
+
+
+def _desktop_plugin_tree(source, filename="<plugin>"):
+    porter = _AndroidPort()
+    tree = porter.visit(ast.parse(source, filename))
+    return ast.fix_missing_locations(tree), porter.unsupported
+
+
 def scan_meta(source):
     """Parse module-level __metadata__ constants and the BasePlugin class.
 
     Returns a dict; on a syntax error returns {"__error__": "..."}.
     """
     try:
-        tree = ast.parse(source)
+        tree, unsupported = _desktop_plugin_tree(source)
     except SyntaxError as exc:
         return {"__error__": "SyntaxError: %s" % exc}
     except Exception as exc:  # ValueError on null bytes etc.
         return {"__error__": "%s: %s" % (type(exc).__name__, exc)}
 
+    if unsupported:
+        return {"__android_module__": unsupported}
+
     meta = {}
     plugin_class = None
     for node in tree.body:
-        if isinstance(node, ast.Import):
-            imports = [alias.name for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0:
-            imports = [node.module or ""]
-        else:
-            imports = []
-        for name in imports:
-            if _requires_android(name):
-                return {"__android_module__": name}
-
         if isinstance(node, ast.Assign):
             for target in node.targets:
                 if (
@@ -213,7 +250,10 @@ def load_plugin(token, module_name, code, extra_paths):
         spec = importlib.util.spec_from_loader(module_name, loader=None)
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
-        exec(compile(code, token, "exec"), module.__dict__)
+        tree, unsupported = _desktop_plugin_tree(code, token)
+        if unsupported:
+            raise ImportError(f"Unsupported Android API: {unsupported}")
+        exec(compile(tree, token, "exec"), module.__dict__)
     except Exception:
         if module is not None:
             sys.modules.pop(module_name, None)
