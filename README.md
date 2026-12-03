@@ -1,81 +1,79 @@
 # WafGram
 
-**Telegram Desktop в стиле Material Design 3 Expressive.**
-Неофициальный форк [Telegram Desktop](https://github.com/telegramdesktop/tdesktop): весь интерфейс переработан под M3E, сборки делаются в облаке (GitHub Actions).
+**Telegram Desktop with a Material Design 3 Expressive interface.**
 
-> Это экспериментальный сторонний клиент. Он не связан с Telegram FZ-LLC и не одобрен ею.
-> Для работы нужны **собственные** `api_id` и `api_hash` (бесплатно: <https://my.telegram.org> → *API development tools*).
+WafGram is an unofficial fork of [Telegram Desktop](https://github.com/telegramdesktop/tdesktop) with an interface redesigned around Material Design 3 Expressive. Builds run on GitHub Actions.
 
-## Что изменено
+> WafGram is an experimental third-party client. It has no affiliation with or endorsement from Telegram FZ-LLC.
+> You need your own `api_id` and `api_hash`, available for free under *API development tools* at <https://my.telegram.org>.
 
-**Форма и компоненты**
-- Список чатов: активный и наведённый чат — скруглённая «пилюля», вкладки папок — тонированные пилюли.
-- Поле ввода сообщения — полная пилюля; единая шкала скруглений M3E (8 / 12 / 16 / 20 / 28) в боксах, настройках, профиле, звонках, редакторе, платежах и т. д.
-- Переключатели 52×32 в стиле M3, пилюли в меню и в списках настроек, скруглённые меню, тосты и подсказки.
-- Всплывающее уведомление о сообщении — скруглённая карточка.
-- Исправлены места, где радиус больше половины элемента (кнопки бота, плашки времени, вкладки тем, верхние панели): раньше там появлялись полосы или «дырки».
+## What changed
 
-**Блюр и «живой фон»**
-- Под боксами, настройками и главным меню вместо чёрного затемнения — размытый снимок окна.
-- Превью стикеров и GIF — на размытом фоне.
-- Переключатель **«Живой фон (размытие в реальном времени)»** (Настройки, под ползунком масштаба интерфейса): просмотр медиа становится полупрозрачным с настоящим размытием того, что за окном. Сейчас только Windows.
-- В просмотре медиа ссылки-кнопки стали читаемыми на тёмном фоне.
+**Shapes and components**
 
-**Иконки**
-- 579 иконок интерфейса заменены на [Material Symbols](https://github.com/google/material-design-icons) (Rounded), 1737 PNG (1x/2x/3x) с теми же размерами, что у оригиналов.
-- Новая иконка приложения (панель задач, окно, `.exe`).
+- The chat list uses pill shapes for selected and hovered chats. Chat folder tabs use tinted pills.
+- The message field is pill-shaped. Dialogs, settings, profiles, calls, the editor, payments, and other screens share a set of corner radii (8, 12, 16, 20, and 28).
+- Material 3 switches measure 52×32. Menus and settings lists use pill-shaped items, and menus, toasts, and tooltips have rounded corners.
+- Incoming message notifications use rounded cards.
+- Corner radii are capped at half the smaller dimension where oversized radii previously caused gaps or stripes, including bot buttons, timestamps, topic tabs, and top bars.
 
-## Сборки
+**Blur and live background**
 
-Готовые файлы собираются в GitHub Actions и лежат в артефактах запуска:
+- Dialogs, settings, and the main menu use a blurred snapshot of the window as their backdrop.
+- Sticker and GIF previews have a blurred background.
+- On Windows, the **Live background (real-time blur)** toggle below the interface scale slider in Settings makes the media viewer translucent and blurs what is behind the window.
+- Link buttons in the media viewer are easier to read on dark backgrounds.
 
-| Платформа | Workflow | Запуск | Артефакт |
+**Icons**
+
+- 579 interface icons use [Material Symbols](https://github.com/google/material-design-icons) (Rounded). The 1×, 2×, and 3× variants total 1,737 PNGs and retain the original icon dimensions.
+- The taskbar, window, and Windows executable use the WafGram app icon.
+
+## Builds
+
+GitHub Actions produces binaries and attaches them to each run as artifacts.
+
+| Platform | Workflow | Trigger | Artifact |
 |---|---|---|---|
-| Windows x64 | `build-windows.yml` | вручную (*Run workflow*) | `WafGram-win64` |
-| Linux x64 | `build-linux.yml` | автоматически при пуше в `main` | `WafGram-linux` |
+| Windows x64 | `build-windows.yml` | Manual (*Run workflow*) | `WafGram-win64` |
+| Linux x64 | `build-linux.yml` | Push to `main` | `WafGram-linux` |
 
-Windows-сборка долгая: она собирает Qt, FFmpeg, OpenSSL и т. д. с нуля (порядка 5 часов).
+A Windows build can take around five hours when Qt, FFmpeg, OpenSSL, and other dependencies are built from scratch.
 
-**Перед первой сборкой** добавьте в *Settings → Secrets and variables → Actions* два секрета: `TDESKTOP_API_ID` и `TDESKTOP_API_HASH`.
+Before your first build, add `TDESKTOP_API_ID` and `TDESKTOP_API_HASH` as repository secrets under *Settings → Secrets and variables → Actions*.
 
-## Как устроен репозиторий
+## Repository layout
 
-- `Telegram/SourceFiles` — исходники клиента, правки внесены прямо в них.
-- `Telegram/lib_ui` — сабмодуль. Его стили и виджеты правятся патчем **`patches/lib-ui-md3.patch`**, который CI накладывает на закреплённый коммит сабмодуля.
-- `tools/m3e_icons` — генератор иконок и таблица соответствий `mapping.json` (иконка Telegram → глиф Material Symbols); см. [`tools/m3e_icons/README.md`](tools/m3e_icons/README.md).
-- `patches/README.md` — подробный список изменений по файлам.
+- `Telegram/SourceFiles` contains the client source and WafGram changes.
+- `Telegram/lib_ui` is a submodule. CI applies `patches/lib-ui-md3.patch` to the pinned submodule commit to update styles and widgets.
+- `tools/m3e_icons` contains the icon generator and `mapping.json`, which maps Telegram icons to Material Symbols. See [the icon generator README](tools/m3e_icons/README.md).
+- `patches/README.md` lists the changes by file.
 
-### Пересборка патча `lib_ui`
+### Regenerate the `lib_ui` patch
 
 ```powershell
 git clone https://github.com/desktop-app/lib_ui.git lib_ui-work
 cd lib_ui-work
-git checkout <закреплённый коммит из Telegram/lib_ui>
+git checkout <commit pinned by Telegram/lib_ui>
 git apply ..\patches\lib-ui-md3.patch
-# ...правки...
+# Make your changes.
 git add -A
-git diff --cached <закреплённый коммит> --output=..\patches\lib-ui-md3.patch
-git apply --check ..\patches\lib-ui-md3.patch   # на чистом checkout
+git diff --cached <pinned commit> --output=..\patches\lib-ui-md3.patch
+git apply --check ..\patches\lib-ui-md3.patch   # Run on a clean checkout.
 ```
 
-### Перегенерация иконок
+### Regenerate icons
 
 ```powershell
 pip install pillow
 cd tools\m3e_icons
-python generate.py --apply        # иконки интерфейса
-python make_app_icon.py --apply   # иконка приложения
-python generate.py --restore      # вернуть оригиналы
+python generate.py --apply        # Interface icons
+python make_app_icon.py --apply   # App icon
+python generate.py --restore      # Restore the original icons
 ```
 
-## Лицензия
+## License
 
-Исходный код распространяется под GPLv3 с исключением для OpenSSL, как и у Telegram Desktop: см. [LICENSE](LICENSE).
-Оригинальный README Telegram Desktop сохранён в [`docs/README.upstream.md`](docs/README.upstream.md) (там же список сторонних компонентов).
-Инструкции по сборке на своей машине: [Windows](docs/building-win.md), [macOS](docs/building-mac.md), [Linux](docs/building-linux.md).
+WafGram uses the GPLv3 with the OpenSSL exception, following Telegram Desktop. See [LICENSE](LICENSE).
 
----
-
-### English summary
-
-WafGram is an unofficial Telegram Desktop fork redesigned in Material Design 3 Expressive (pill-shaped list items and tabs, M3 switches and menus, frosted scrims, Material Symbols icons, a new app icon and a "live background" toggle for real-time blur on Windows). Builds are produced by GitHub Actions; add your own `TDESKTOP_API_ID` / `TDESKTOP_API_HASH` secrets first. Not affiliated with Telegram.
+The [upstream Telegram Desktop README](docs/README.upstream.md) lists third-party components. Local build instructions are available for [Windows](docs/building-win.md), [macOS](docs/building-mac.md), and [Linux](docs/building-linux.md).
