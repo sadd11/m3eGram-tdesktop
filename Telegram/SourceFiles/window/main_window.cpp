@@ -508,7 +508,8 @@ void MainWindow::applyLiveBackground(bool enabled) {
 		return;
 	}
 	// RpWindow requests an alpha channel before the native window is created.
-	body()->setAutoFillBackground(!enabled);
+	body()->setAutoFillBackground(true);
+	updatePalette();
 	Platform::SetWindowLiveBlur(this, enabled);
 	if (isVisible()) {
 		Ui::ForceFullRepaint(body());
@@ -704,6 +705,15 @@ void MainWindow::updatePalette() {
 	auto p = palette();
 	p.setColor(QPalette::Window, st::windowBg->c);
 	setPalette(p);
+
+	auto background = st::windowBg->c;
+	if (Platform::IsWindows() && Core::LiveBackgroundEnabled()) {
+		background.setAlphaF(0.85);
+	}
+	auto bodyPalette = body()->palette();
+	bodyPalette.setColor(QPalette::Window, background);
+	body()->setPalette(bodyPalette);
+	Platform::SetWindowLiveBlur(this, Core::LiveBackgroundEnabled());
 }
 
 int MainWindow::computeMinWidth() const {

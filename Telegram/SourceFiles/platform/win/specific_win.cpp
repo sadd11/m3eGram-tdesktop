@@ -563,6 +563,11 @@ void SetWindowLiveBlur(not_null<QWidget*> window, bool enabled) {
 	if (version.microVersion() >= 22621
 		&& !(GetWindowLongPtr(handle, GWL_EXSTYLE) & WS_EX_LAYERED)) {
 		// Use a system acrylic backdrop on Windows 11 22H2 and later.
+		constexpr auto kImmersiveDarkMode = DWORD(20);
+		const auto dark = BOOL(window->palette()
+			.color(QPalette::Window).lightness() < 128);
+		DwmSetWindowAttribute(
+			handle, kImmersiveDarkMode, &dark, sizeof(dark));
 		constexpr auto kSystemBackdropType = DWORD(38);
 		const auto backdrop = enabled ? 3 /* transient */ : 1 /* none */;
 		const auto margins = enabled
@@ -574,6 +579,12 @@ void SetWindowLiveBlur(not_null<QWidget*> window, bool enabled) {
 		if (SUCCEEDED(extended) && SUCCEEDED(applied)) {
 			return;
 		}
+		// Undo a partial application before switching to the legacy blur.
+		const auto resetMargins = MARGINS{};
+		const auto resetBackdrop = 1;
+		DwmExtendFrameIntoClientArea(handle, &resetMargins);
+		DwmSetWindowAttribute(
+			handle, kSystemBackdropType, &resetBackdrop, sizeof(resetBackdrop));
 	}
 	struct AccentPolicy {
 		int accentState;

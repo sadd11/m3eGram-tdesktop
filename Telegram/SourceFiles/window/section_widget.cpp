@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/section_widget.h"
 
+#include "platform/platform_specific.h"
 #include "mainwidget.h"
 #include "mainwindow.h"
 #include "ui/ui_utility.h"
@@ -432,9 +433,10 @@ void SectionWidget::PaintBackground(
 		bool paused) {
 	// WafGram: with the live (blurred) window backdrop enabled the wallpaper
 	// is painted translucent so the blur shows through it.
-	const auto liveOpacity = Core::LiveBackgroundEnabled()
-		? 0.48
-		: 1.;
+	const auto liveOpacity = p.opacity()
+		* ((Platform::IsWindows() && Core::LiveBackgroundEnabled())
+			? 0.85
+			: 1.);
 	p.save();
 	p.setOpacity(liveOpacity);
 	auto restore = gsl::finally([&] { p.restore(); });
