@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_chat_style.h"
 
 #include <QtGui/QPainterPath>
+#include <QtGui/QPainterPathStroker>
 
 namespace Ui {
 namespace {
@@ -435,30 +436,68 @@ void PaintGlassBubble(QPainter &p, const GlassBubble &args) {
 
 	p.save();
 	auto hq = PainterHighQualityEnabler(p);
+	const auto rimPath = [&](qreal depth) {
+		auto stroker = QPainterPathStroker();
+		stroker.setWidth(2. * depth);
+		stroker.setJoinStyle(Qt::RoundJoin);
+		return stroker.createStroke(path);
+	};
+	const auto edgeWidth = std::min<qreal>(style::ConvertScale(8), limit / 2.);
+	const auto highlight = std::clamp(args.highlight, 0, 100) / 100.;
 	if (!args.wallpaper.isNull() && !args.viewport.isEmpty()) {
 		const auto viewport = QRectF(args.viewport);
 		const auto target = rect.intersected(viewport);
 		if (!target.isEmpty()) {
-			const auto sx = args.wallpaper.width() / viewport.width();
-			const auto sy = args.wallpaper.height() / viewport.height();
-			auto source = QRectF(
-				(target.x() - viewport.x()) * sx,
-				(target.y() - viewport.y()) * sy,
-				target.width() * sx,
-				target.height() * sy);
-			const auto pinch = args.highlight / 5000.;
-			source.adjust(
-				source.width() * pinch,
-				source.height() * pinch,
-				-source.width() * pinch,
-				-source.height() * pinch);
+			const auto paintSample = [&](const QImage &image, qreal inset) {
+				const auto xRatio = 1. - 2. * inset / rect.width();
+				const auto yRatio = 1. - 2. * inset / rect.height();
+				const auto center = rect.center();
+				const auto sample = QRectF(
+					QPointF(
+						center.x() + (target.left() - center.x()) * xRatio,
+						center.y() + (target.top() - center.y()) * yRatio),
+					QSizeF(target.width() * xRatio, target.height() * yRatio));
+				const auto sx = image.width() / viewport.width();
+				const auto sy = image.height() / viewport.height();
+				p.drawImage(target, image, QRectF(
+					(sample.x() - viewport.x()) * sx,
+					(sample.y() - viewport.y()) * sy,
+					sample.width() * sx,
+					sample.height() * sy));
+			};
 			p.save();
 			p.setClipPath(path, Qt::IntersectClip);
-			p.drawImage(target, args.wallpaper, source);
+			paintSample(args.wallpaper, 0.);
+			if (highlight > 0. && edgeWidth > 0.) {
+				const auto &sharp = (args.rimWallpaper && !args.rimWallpaper->isNull())
+					? *args.rimWallpaper
+					: args.wallpaper;
+				// Refraction increases as the surface bends toward its edge.
+				p.setOpacity(p.opacity() * (.28 + .62 * highlight));
+				for (const auto depth : { 1., .64, .30 }) {
+					p.save();
+					p.setClipPath(rimPath(edgeWidth * depth), Qt::IntersectClip);
+					paintSample(sharp, edgeWidth * (1.45 - depth) * highlight);
+					p.restore();
+				}
+			}
 			p.restore();
 		}
 	}
 	p.fillPath(path, tint);
+
+	if (highlight > 0. && edgeWidth > 0.) {
+		const auto alpha = int(highlight * 96);
+		auto reflection = QLinearGradient(rect.topLeft(), rect.bottomRight());
+		reflection.setColorAt(0., QColor(255, 255, 255, alpha));
+		reflection.setColorAt(.34, QColor(255, 255, 255, 8));
+		reflection.setColorAt(.68, QColor(20, 32, 52, alpha / 3));
+		reflection.setColorAt(1., QColor(255, 255, 255, alpha / 2));
+		p.save();
+		p.setClipPath(path, Qt::IntersectClip);
+		p.fillPath(rimPath(edgeWidth * .42), reflection);
+		p.restore();
+	}
 
 	if (args.outline && !args.highlight) {
 		p.strokePath(path, QPen(QColor(255, 255, 255, 40), 1.));

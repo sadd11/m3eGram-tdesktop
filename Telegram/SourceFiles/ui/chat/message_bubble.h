@@ -129,6 +129,11 @@ struct BubbleWithGaps {
 	not_null<TornEdgeCache*> torn;
 };
 
+struct GlassWallpaper {
+	QImage center;
+	QImage rim;
+};
+
 struct GlassBubble {
 	QRect geometry;
 	BubbleRounding rounding;
@@ -139,6 +144,7 @@ struct GlassBubble {
 	int opacity = 52;
 	int highlight = 65;
 	bool outline = true;
+	const QImage *rimWallpaper = nullptr;
 };
 
 [[nodiscard]] QImage PrepareGlassWallpaper(QImage image, int blur, int saturation);

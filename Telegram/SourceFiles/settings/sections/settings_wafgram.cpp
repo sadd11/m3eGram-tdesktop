@@ -41,7 +41,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtGui/QDesktopServices>
 #include <QtGui/QIcon>
 #include <QtGui/QPainterPath>
-#include <QtWidgets/QApplication>
 
 namespace Settings {
 namespace {
@@ -470,6 +469,7 @@ void AddGlassPreview(
 						: settings->tint,
 					.highlight = settings->highlight,
 					.outline = settings->outline,
+					.rimWallpaper = wallpaper,
 				};
 				Ui::PaintGlassBubble(p, glass);
 			} else {
@@ -662,12 +662,6 @@ const auto kAppearance = BuildHelper({
 					return;
 				}
 				Core::SetLiveBackgroundEnabled(enabled);
-				for (const auto widget : QApplication::topLevelWidgets()) {
-					if (widget->isWindow()) {
-						Platform::SetWindowLiveBlur(widget, enabled);
-						widget->update();
-					}
-				}
 			}, button->lifetime());
 		}
 		builder.addSkip();

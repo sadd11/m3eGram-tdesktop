@@ -224,7 +224,7 @@ struct ChatPaintContext {
 	ReactionPaintInfo *reactionInfo = nullptr;
 	QRect viewport;
 	QRect glassViewport;
-	QImage glassWallpaper;
+	GlassWallpaper glassWallpaper;
 	int glassInTint = -1;
 	int glassOutTint = -1;
 	int glassHighlight = 0;

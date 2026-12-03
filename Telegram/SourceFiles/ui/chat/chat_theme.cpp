@@ -698,7 +698,7 @@ ChatPaintContext ChatTheme::preparePaintContext(
 	};
 }
 
-QImage ChatTheme::glassWallpaper(QSize area, int blur, int saturation) {
+GlassWallpaper ChatTheme::glassWallpaper(QSize area, int blur, int saturation) {
 	const auto request = cacheBackgroundRequest(area);
 	if (!request) {
 		return {};
@@ -706,7 +706,7 @@ QImage ChatTheme::glassWallpaper(QSize area, int blur, int saturation) {
 	const auto key = GlassKey{ area, blur, saturation, _glassRevision };
 	for (auto &entry : _glassCache) {
 		if (entry.key == key) {
-			return entry.image;
+			return entry.images;
 		}
 	}
 	if (!_glassCaching) {
@@ -730,7 +730,11 @@ QImage ChatTheme::glassWallpaper(QSize area, int blur, int saturation) {
 					size.height() / float64(area.height()));
 				painter.drawImage(QPoint(background.x, background.y), background.image);
 			}
-			auto processed = PrepareGlassWallpaper(std::move(canvas), blur, saturation);
+			auto rim = PrepareGlassWallpaper(std::move(canvas), 0, saturation);
+				auto processed = GlassWallpaper{
+					.center = PrepareGlassWallpaper(rim, blur, 100),
+					.rim = std::move(rim),
+				};
 			crl::on_main(weak, [=, processed = std::move(processed)]() mutable {
 				_glassCaching = false;
 				if (key.revision == _glassRevision) {
@@ -977,6 +981,7 @@ void ChatTheme::rotateComplexGradientBackground() {
 			_mutableBackground.gradientForFill
 				= std::move(_backgroundNext.gradient);
 		}
+		++_glassRevision;
 		setCachedBackground(base::take(_backgroundNext));
 	}
 }

@@ -410,7 +410,8 @@ QImage WithSmallCounter(QImage image, CounterLayerArgs &&args) {
 }
 
 MainWindow::MainWindow(not_null<Controller*> controller)
-: _controller(controller)
+: Ui::RpWindow(Platform::IsWindows())
+, _controller(controller)
 , _positionUpdatedTimer([=] { savePosition(); })
 , _outdated(Ui::CreateOutdatedBar(body(), cWorkingDir()))
 , _screenReaderBar(Ui::CreateScreenReaderBar(body(), [=] {
@@ -503,13 +504,15 @@ MainWindow::MainWindow(not_null<Controller*> controller)
 }
 
 void MainWindow::applyLiveBackground(bool enabled) {
-	// WafGram: translucent-capable so the blurred backdrop can show through
-	// semi-transparent wallpaper pixels; MainWidget keeps an opaque base
-	// fill while the effect is disabled.
-	setAttribute(Qt::WA_NoSystemBackground, !enabled);
-	setAttribute(Qt::WA_TranslucentBackground, enabled);
+	if (!Platform::IsWindows()) {
+		return;
+	}
+	// RpWindow requests an alpha channel before the native window is created.
+	body()->setAutoFillBackground(!enabled);
 	Platform::SetWindowLiveBlur(this, enabled);
-	update();
+	if (isVisible()) {
+		Ui::ForceFullRepaint(body());
+	}
 }
 
 Main::Account &MainWindow::account() const {

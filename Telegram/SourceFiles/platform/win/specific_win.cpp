@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <Shobjidl.h>
 #include <ShObjIdl_core.h>
 #include <shellapi.h>
+#include <dwmapi.h>
 
 #include <openssl/conf.h>
 #include <openssl/engine.h>
@@ -554,12 +555,25 @@ void SetWindowScreenshotProtection(not_null<QWidget*> window, bool enabled) {
 }
 
 void SetWindowLiveBlur(not_null<QWidget*> window, bool enabled) {
-	// WafGram: DWM blur-behind through the (undocumented but long-standing)
-	// SetWindowCompositionAttribute. The window is translucent, so what is
-	// painted with some alpha is shown over the blurred backdrop.
-	const auto handle = window->internalWinId();
+	const auto handle = reinterpret_cast<HWND>(window->internalWinId());
 	if (!handle) {
 		return;
+	}
+	static const auto version = QOperatingSystemVersion::current();
+	if (version.microVersion() >= 22621
+		&& !(GetWindowLongPtr(handle, GWL_EXSTYLE) & WS_EX_LAYERED)) {
+		// Use a system acrylic backdrop on Windows 11 22H2 and later.
+		constexpr auto kSystemBackdropType = DWORD(38);
+		const auto backdrop = enabled ? 3 /* transient */ : 1 /* none */;
+		const auto margins = enabled
+			? MARGINS{ -1, -1, -1, -1 }
+			: MARGINS{};
+		const auto extended = DwmExtendFrameIntoClientArea(handle, &margins);
+		const auto applied = DwmSetWindowAttribute(
+			handle, kSystemBackdropType, &backdrop, sizeof(backdrop));
+		if (SUCCEEDED(extended) && SUCCEEDED(applied)) {
+			return;
+		}
 	}
 	struct AccentPolicy {
 		int accentState;
@@ -598,7 +612,7 @@ void SetWindowLiveBlur(not_null<QWidget*> window, bool enabled) {
 		&policy,
 		sizeof(policy)
 	};
-	set(reinterpret_cast<HWND>(handle), &data);
+	set(handle, &data);
 }
 void SetWindowPriority(not_null<QWidget*> window, uint32 priority) {
 	const auto hwnd = reinterpret_cast<HWND>(window->winId());

@@ -2032,13 +2032,14 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 			Ui::PaintGlassBubble(p, {
 				.geometry = g,
 				.rounding = simple.rounding,
-				.wallpaper = context.glassWallpaper,
+				.wallpaper = context.glassWallpaper.center,
 				.viewport = context.glassViewport,
 				.tint = stm->msgBg->c,
 				.text = stm->historyTextFg->c,
 				.opacity = glassTint,
 				.highlight = context.glassHighlight,
 				.outline = context.glassOutline,
+				.rimWallpaper = &context.glassWallpaper.rim,
 			});
 		} else {
 			Ui::PaintBubble(

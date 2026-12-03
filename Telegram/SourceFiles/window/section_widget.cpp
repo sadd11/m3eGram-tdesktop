@@ -433,7 +433,7 @@ void SectionWidget::PaintBackground(
 	// WafGram: with the live (blurred) window backdrop enabled the wallpaper
 	// is painted translucent so the blur shows through it.
 	const auto liveOpacity = Core::LiveBackgroundEnabled()
-		? 0.72
+		? 0.48
 		: 1.;
 	p.save();
 	p.setOpacity(liveOpacity);

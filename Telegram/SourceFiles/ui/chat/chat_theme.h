@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "ui/effects/animations.h"
+#include "ui/chat/message_bubble.h"
 #include "base/timer.h"
 #include "base/weak_ptr.h"
 
@@ -186,7 +187,7 @@ public:
 		QRect clip,
 		bool paused);
 	[[nodiscard]] const BackgroundState &backgroundState(QSize area);
-	[[nodiscard]] QImage glassWallpaper(QSize area, int blur, int saturation);
+	[[nodiscard]] GlassWallpaper glassWallpaper(QSize area, int blur, int saturation);
 	void clearBackgroundState();
 	[[nodiscard]] rpl::producer<> repaintBackgroundRequests() const;
 	void rotateComplexGradientBackground();
@@ -234,7 +235,7 @@ private:
 	};
 	struct GlassCacheEntry {
 		GlassKey key;
-		QImage image;
+		GlassWallpaper images;
 	};
 	std::array<GlassCacheEntry, 2> _glassCache;
 	int _glassRevision = 0;
