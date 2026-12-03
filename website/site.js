@@ -30,65 +30,6 @@ for (const input of demo.querySelectorAll('input[name="palette"]')) {
   });
 }
 
-const repository = 'wafuv/WafGram';
-
-async function updateBuildLink(link) {
-  const workflow = link.dataset.workflow;
-  const api = 'https://api.github.com/repos/' + repository;
-  try {
-    const runs = await fetch(api + '/actions/workflows/' + workflow
-      + '/runs?branch=main&status=success&per_page=5');
-    if (!runs.ok) {
-      return;
-    }
-    const { workflow_runs: completed } = await runs.json();
-    for (const run of completed) {
-      const result = await fetch(api + '/actions/runs/' + run.id + '/artifacts');
-      if (!result.ok) {
-        return;
-      }
-      const { artifacts } = await result.json();
-      if (artifacts.some(artifact => !artifact.expired)) {
-        link.href = 'https://github.com/' + repository + '/actions/runs/' + run.id;
-        return;
-      }
-    }
-  } catch {
-    // Keep the link to the full workflow history when the API is unavailable.
-  }
-}
-
-async function updateDownloadLinks() {
-  const links = [...document.querySelectorAll('[data-release-asset]')];
-  try {
-    const result = await fetch('https://api.github.com/repos/' + repository + '/releases/latest');
-    if (result.ok) {
-      const { assets } = await result.json();
-      const available = new Set(assets.filter(asset => asset.state === 'uploaded').map(asset => asset.name));
-      if (links.every(link => available.has(link.dataset.releaseAsset))) {
-        const release = 'https://github.com/' + repository + '/releases/latest';
-        for (const link of links) {
-          link.href = release + '/download/' + link.dataset.releaseAsset;
-          link.querySelector('.platform-action').textContent = 'Download';
-        }
-        document.querySelector('#download-help').textContent = 'Choose the package for your platform.';
-        const history = document.querySelector('#download-history');
-        history.href = release;
-        history.textContent = 'View release';
-        return;
-      }
-    }
-  } catch {
-    // Leave the workflow links available if the release lookup fails.
-  }
-
-  for (const link of links) {
-    updateBuildLink(link);
-  }
-}
-
-updateDownloadLinks();
-
 const wall = demo.querySelector('.preview-wallpaper');
 const wallCanvas = demo.querySelector('.wallpaper-art');
 const lenses = [...demo.querySelectorAll('.lens')];
