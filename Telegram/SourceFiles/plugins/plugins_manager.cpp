@@ -21,6 +21,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "mainwindow.h"
+#include "styles/palette.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
 #include "main/main_session.h"
@@ -41,6 +43,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QRegularExpression>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
+#include <QtWidgets/QLabel>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
 #include <QtNetwork/QNetworkRequest>
@@ -77,6 +80,37 @@ constexpr auto kSafeModePreference = "m3e/plugins/safe-mode";
 		? value.toJsonObject()
 		: QJsonObject::fromVariantMap(value.toMap());
 }
+
+class OverlayLabel final : public QLabel {
+public:
+	explicit OverlayLabel(not_null<Ui::RpWidget*> parent)
+	: QLabel(parent.get()) {
+		setTextFormat(Qt::PlainText);
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		setAutoFillBackground(true);
+		setMargin(8);
+		const auto updateColors = [=] {
+			auto colors = palette();
+			colors.setColor(QPalette::Window, st::windowBg->c);
+			colors.setColor(QPalette::WindowText, st::windowFg->c);
+			setPalette(colors);
+		};
+		updateColors();
+		style::PaletteChanged() | rpl::on_next(updateColors, _lifetime);
+		parent->sizeValue() | rpl::on_next([=](QSize) {
+			reposition();
+		}, _lifetime);
+	}
+
+	void reposition() {
+		const auto available = parentWidget()->size() - QSize(16, 16);
+		resize(sizeHint().boundedTo(available.expandedTo(QSize(0, 0))));
+		move(std::max(0, parentWidget()->width() - width() - 8), 8);
+	}
+
+private:
+	rpl::lifetime _lifetime;
+};
 
 } // namespace
 
@@ -427,6 +461,7 @@ void Manager::scanPythonPlugin(
 		const auto destDir = _folder + u"/elyx/"_q + base;
 		QString error;
 		if (!Archive::ExtractAll(path, destDir, &error)) {
+			removeOverlay(descriptor.fileName);
 			descriptor.loadFailed = true;
 			descriptor.error = error.isEmpty()
 				? u"Cannot extract plugin archive"_q
@@ -580,6 +615,7 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 		const auto started = python->callInstance(u"onLoad"_q).toMap();
 		if (!started.value(u"ok"_q).toBool()) {
 			python->unload();
+			removeOverlay(descriptor.fileName);
 			const auto error = started.value(u"error"_q).toString();
 			recordError(descriptor.fileName, error.isEmpty()
 				? tr::lng_m3e_plugins_load_error(tr::now)
@@ -627,6 +663,7 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 		failed = true;
 	}
 	if (failed) {
+		removeOverlay(descriptor.meta.id);
 		descriptor.loadFailed = true;
 		descriptor.error = runtime->lastError();
 		recordError(descriptor.fileName, descriptor.error);
@@ -650,6 +687,34 @@ void Manager::loadOne(PluginDescriptor &descriptor) {
 		std::move(bridge) });
 }
 
+void Manager::updateOverlayWindow(Window::Controller *window) {
+	const auto parent = window ? window->widget()->body().get() : nullptr;
+	for (auto &[id, overlay] : _overlays) {
+		if (overlay.label && overlay.label->parentWidget() != parent) {
+			delete overlay.label.data();
+		}
+		if (!parent) {
+			continue;
+		}
+		const auto label = overlay.label
+			? static_cast<OverlayLabel*>(overlay.label.data())
+			: new OverlayLabel(parent);
+		overlay.label = label;
+		label->setText(overlay.text);
+		label->reposition();
+		label->show();
+		label->raise();
+	}
+}
+
+void Manager::removeOverlay(const QString &pluginId) {
+	const auto it = _overlays.find(pluginId);
+	if (it != _overlays.end()) {
+		delete it->second.label.data();
+		_overlays.erase(it);
+	}
+}
+
 void Manager::unloadOne(const QString &fileName) {
 	auto it = _loaded.begin();
 	while (it != _loaded.end()) {
@@ -657,6 +722,7 @@ void Manager::unloadOne(const QString &fileName) {
 			if (it->python) {
 				it->python->unload();
 			}
+			removeOverlay(it->python ? it->fileName : it->id);
 			it = _loaded.erase(it);
 		} else {
 			++it;
@@ -675,6 +741,9 @@ void Manager::unloadAll() {
 		}
 	}
 	_loaded.clear();
+	while (!_overlays.empty()) {
+		removeOverlay(_overlays.begin()->first);
+	}
 }
 
 void Manager::loadEnabled() {
@@ -1193,7 +1262,22 @@ QVariant Manager::hostCallFromPlugin(
 		}
 		return QVariant();
 	};
-	if (method == u"ui.showToast") {
+	if (method == u"ui.showOverlay") {
+		if (pluginId.isEmpty()) {
+			return fail(u"No plugin identity"_q);
+		}
+		const auto text = args.value(u"text"_q).toString().left(512);
+		if (text.isEmpty()) {
+			removeOverlay(pluginId);
+		} else {
+			_overlays[pluginId].text = text;
+			updateOverlayWindow(Core::App().activeWindow());
+		}
+		return true;
+	} else if (method == u"ui.hideOverlay") {
+		removeOverlay(pluginId);
+		return true;
+	} else if (method == u"ui.showToast") {
 		const auto window = Core::App().activeWindow();
 		const auto controller = window ? window->sessionController() : nullptr;
 		if (!controller) {

@@ -1720,6 +1720,7 @@ void Application::setLastActiveWindow(Window::Controller *window) {
 		}
 	}
 	_lastActiveWindow = window;
+	Plugins::Manager::Instance().updateOverlayWindow(window);
 	if (window) {
 		const auto i = ranges::find(_windowStack, not_null(window));
 		if (i == end(_windowStack)) {

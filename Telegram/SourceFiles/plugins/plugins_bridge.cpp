@@ -107,6 +107,10 @@ const Plugin = {
 	},
 };
 const ui = {
+	showOverlay(text) {
+		return __hostCall("ui.showOverlay", { text: String(text ?? "") });
+	},
+	hideOverlay() { return __hostCall("ui.hideOverlay", {}); },
 	showToast(text) { __hostCall("ui.showToast", { text: String(text) }); },
 	bulletin(text) { __hostCall("ui.showToast", { text: String(text) }); },
 	showAlert(args) {

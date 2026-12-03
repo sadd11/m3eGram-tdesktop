@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "rpl/rpl.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QPointer>
 #include <QtCore/QStringList>
 
 #include <map>
@@ -19,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <unordered_map>
 #include <vector>
 
+class QLabel;
 class QNetworkAccessManager;
 
 class HistoryItem;
@@ -29,6 +31,7 @@ class Account;
 } // namespace Main
 
 namespace Window {
+class Controller;
 class SessionController;
 } // namespace Window
 
@@ -67,6 +70,7 @@ struct PluginDescriptor {
 class Manager final {
 public:
 	static Manager &Instance();
+	void updateOverlayWindow(Window::Controller *window);
 
 	// Called once from Core::Application::run().
 	void init();
@@ -148,7 +152,13 @@ private:
 		rpl::lifetime inner;
 	};
 
+	struct Overlay {
+		QString text;
+		QPointer<QLabel> label;
+	};
+
 	Manager();
+	void removeOverlay(const QString &pluginId);
 
 	[[nodiscard]] PluginDescriptor *findDescriptor(const QString &fileName);
 	[[nodiscard]] Loaded *findLoaded(const QString &pluginId);
@@ -195,6 +205,7 @@ private:
 
 	std::vector<PluginDescriptor> _descriptors;
 	std::vector<Loaded> _loaded;
+	std::map<QString, Overlay> _overlays;
 	std::map<QString, PluginState> _state;
 	QStringList _logLines;
 	QString _folder;

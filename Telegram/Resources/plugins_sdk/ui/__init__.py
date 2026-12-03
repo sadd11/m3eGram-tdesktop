@@ -43,6 +43,16 @@ def _call_async(method, args, callback, plugin=None):
     )
 
 
+def show_overlay(text, plugin=None):
+    """Show or update a plain-text overlay inside the active WafGram window."""
+    return _call("ui.showOverlay", {"text": text}, plugin)
+
+
+def hide_overlay(plugin=None):
+    """Remove the overlay owned by this plugin."""
+    return _call("ui.hideOverlay", {}, plugin)
+
+
 def show_toast(text, plugin=None):
     return _call("ui.showToast", {"text": text}, plugin)
 
