@@ -149,75 +149,9 @@ class _AndroidPort(ast.NodeTransformer):
         return ast.copy_location(replacement, node)
 
 
-_CLAWD_DESKTOP = r"""
-from base_plugin import BasePlugin, HookResult
-from ui import show_overlay, hide_overlay
-from random import choice
-
-class ClawdPetPlugin(BasePlugin):
-    def _say(self, category):
-        name = self.get_setting("pet_name", "Clawd") or "Clawd"
-        lines = PHRASES.get(category) or PHRASES["hello"]
-        line = choice(lines).replace("{pet_name}", str(name))
-        show_overlay("▟▀▀▙  " + str(name) + "\n▌▪▪▐  " + line, self)
-
-    def on_plugin_load(self):
-        self.add_on_send_message_hook()
-        self._say("hello")
-
-    def on_send_message_hook(self, account, params):
-        text = str(getattr(params, "message", "")).casefold()
-        self._say("hello" if "привет" in text else "idle")
-        return HookResult()
-
-    def on_plugin_unload(self):
-        hide_overlay(self)
-"""
-
-
-def _clawd_desktop_tree(tree):
-    # Only adapt the known source layout. Preserve literal plugin data and
-    # replace the Android lifecycle with the desktop overlay lifecycle.
-    fields = {}
-    for node in tree.body:
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)):
-            fields[node.targets[0].id] = node
-    def literal(key):
-        node = fields.get(key)
-        if node is not None:
-            try:
-                return ast.literal_eval(node.value)
-            except (ValueError, TypeError):
-                pass
-        return None
-
-    if literal("__id__") != "clawd_pet" or literal("__version__") != "3.7":
-        return None
-    if not any(isinstance(n, ast.ClassDef) and n.name == "ClawdPetPlugin"
-               for n in tree.body):
-        return None
-    phrases = literal("PHRASES")
-    if not isinstance(phrases, dict):
-        return None
-    for key in ("hello", "idle"):
-        lines = phrases.get(key)
-        if not isinstance(lines, list) or not lines or not all(
-                isinstance(line, str) for line in lines):
-            return None
-    desktop = ast.parse(_CLAWD_DESKTOP)
-    desktop.body[:0] = [fields[k] for k in (*_META_KEYS, "PHRASES")
-                        if literal(k) is not None]
-    return desktop
-
-
 def _desktop_plugin_tree(source, filename="<plugin>"):
     porter = _AndroidPort()
     tree = porter.visit(ast.parse(source, filename))
-    if porter.unsupported:
-        desktop = _clawd_desktop_tree(tree)
-        if desktop is not None:
-            return ast.fix_missing_locations(desktop), None
     return ast.fix_missing_locations(tree), porter.unsupported
 
 
