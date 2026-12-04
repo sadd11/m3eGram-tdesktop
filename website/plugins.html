@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create and test JavaScript and Python plugins for WafGram.">
+  <title>Plugin development · WafGram</title>
+  <link rel="icon" href="assets/wafgram.png" type="image/png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:opsz,wght@17..18,400..700&amp;display=swap">
+  <link rel="stylesheet" href="style.css?v=plugin-guide-1">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="container top-inner">
+      <a class="brand" href="./"><img src="assets/wafgram.png" width="36" height="36" alt="">WafGram</a>
+      <a class="source-link" href="https://github.com/wafuv/WafGram/blob/main/docs/plugins.md">GitHub</a>
+    </div>
+  </header>
+  <main id="main" class="container plugin-guide">
+<h1>WafGram plugin development</h1>
+<p>Create a plugin as a UTF-8 JavaScript (<code>.js</code>) or Python (<code>.py</code>) file. The examples below use WafGram’s built-in SDK and work as standalone files.</p>
+<h2>Install and test</h2>
+<ol>
+<li>Save one of the examples below using the filename shown.</li>
+<li>In WafGram, open <strong>Settings → WafGram Settings → Plugins</strong>. Choose <strong>Install plugin from file…</strong>, select the file, then enable the plugin if its switch is off. Python plugins may download the Python runtime the first time you enable one.</li>
+<li>Test in <strong>Saved Messages</strong>. Type the command for your example and press Send. The hook shows a local toast and cancels sending the command.</li>
+<li>After changing a file, open <strong>Open plugins folder</strong>, edit the installed copy, then choose <strong>Reload plugins</strong>.</li>
+</ol>
+<h2>JavaScript</h2>
+<p>Save as <code>hello_js.js</code>, then try <code>.hello-js</code>. Give each plugin a unique ID in <code>Plugin.register()</code>.</p>
+<pre><code class="language-js">class HelloPlugin extends Plugin.Base {
+  onLoad() {
+    this.addOnSendMessageHook();
+  }
+
+  onSendMessageHook(params) {
+    if (params.text?.trim() !== &quot;.hello-js&quot;) return HookResult();
+    ui.showToast(&quot;Hello from JavaScript!&quot;);
+    return HookResult({ strategy: HookStrategy.Cancel });
+  }
+}
+
+Plugin.register({
+  id: &quot;hello_js&quot;,
+  name: &quot;Hello (JavaScript)&quot;,
+  version: &quot;1.0.0&quot;,
+  description: &quot;Shows a toast for .hello-js&quot;,
+  author: &quot;Your name&quot;,
+}, new HelloPlugin());
+</code></pre>
+<h2>Python</h2>
+<p>Save as <code>hello_python.py</code>, then try <code>.hello-py</code>. Declare metadata at module level and subclass <code>BasePlugin</code>. WafGram supplies <code>base_plugin</code> and <code>ui</code> when it loads the file.</p>
+<pre><code class="language-python">from base_plugin import BasePlugin, HookResult, HookStrategy
+from ui import show_toast
+
+__id__ = &quot;hello_python&quot;
+__name__ = &quot;Hello (Python)&quot;
+__version__ = &quot;1.0.0&quot;
+__description__ = &quot;Shows a toast for .hello-py&quot;
+__author__ = &quot;Your name&quot;
+
+
+class HelloPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+
+    def on_send_message_hook(self, account, params):
+        if (params.get(&quot;text&quot;) or &quot;&quot;).strip() != &quot;.hello-py&quot;:
+            return HookResult()
+        show_toast(&quot;Hello from Python!&quot;, plugin=self)
+        return HookResult(strategy=HookStrategy.CANCEL)
+</code></pre>
+<h2>Show an overlay</h2>
+<p>For a persistent text label in the WafGram window, use <code>ui.showOverlay(text)</code> in JavaScript or <code>from ui import show_overlay, hide_overlay</code> in Python. Call <code>show_overlay(text, plugin=self)</code> from your Python plugin. Pass new text to update the label, and call <code>ui.hideOverlay()</code> or <code>hide_overlay(plugin=self)</code> to remove it.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li>If a plugin fails to load, open <strong>Plugin log</strong> from the Plugins page. Check the filename and error message, then reload after fixing the installed copy.</li>
+<li>WafGram has limited compatibility with Android plugins. Android views and <code>WindowManager</code> overlays need to be rewritten using the desktop SDK. Use the text overlay API above for a text label.</li>
+<li>If a plugin interferes with startup, launch WafGram with <code>-no-plugins</code>, then disable or remove the plugin.</li>
+</ul>
+<p>For more examples and APIs, see the <a href="https://github.com/wafuv/WafGram/tree/main/Telegram/Resources/plugins_sdk">Python SDK</a>, the <a href="https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_bridge.cpp">JavaScript bridge</a>, and the <a href="https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_manager.cpp">bundled examples</a>.</p>
+  </main>
+</body>
+</html>

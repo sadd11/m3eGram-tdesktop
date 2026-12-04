@@ -429,3 +429,21 @@ h1 { margin-bottom: .75rem; font-size: 3.5625rem; line-height: 4rem; letter-spac
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
+
+.plugin-guide {
+  max-width: 52rem;
+  padding-block: clamp(2rem, 6vw, 4rem);
+  line-height: 1.6;
+}
+.plugin-guide h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.15; }
+.plugin-guide h2 { margin-top: 2rem; }
+.plugin-guide pre {
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: var(--radius-large);
+  background: var(--surface-container);
+  border: 1px solid var(--outline-variant);
+  tab-size: 2;
+}
+.plugin-guide a, .feature a { color: var(--primary); text-decoration: underline; }
+.feature a { display: inline-block; margin-top: .5rem; }

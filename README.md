@@ -42,6 +42,10 @@ A Windows build can take around five hours when Qt, FFmpeg, OpenSSL, and other d
 
 Before your first build, add `TDESKTOP_API_ID` and `TDESKTOP_API_HASH` as repository secrets under *Settings → Secrets and variables → Actions*.
 
+## Plugin development
+
+See the [plugin development guide](docs/plugins.md) for JavaScript and Python examples, installation steps, and the overlay API.
+
 ## Repository layout
 
 - `Telegram/SourceFiles` contains the client source and WafGram changes.
