@@ -107,6 +107,12 @@ const Plugin = {
 	},
 };
 const ui = {
+	setWallpaper(path) {
+		return Plugin._hostCallSync("ui.setWallpaper", { path: String(path) });
+	},
+	resetWallpaper() {
+		return Plugin._hostCallSync("ui.resetWallpaper", {});
+	},
 	showOverlay(text) {
 		return __hostCall("ui.showOverlay", { text: String(text ?? "") });
 	},

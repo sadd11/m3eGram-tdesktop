@@ -1229,6 +1229,7 @@ void MainWidget::setChatBackground(
 	using namespace Window::Theme;
 
 	if (isReadyChatBackground(background, image)) {
+		_background.reset();
 		setReadyChatBackground(background, std::move(image));
 		return;
 	}

@@ -9180,6 +9180,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_m3e_categories" = "Categories";
 "lng_m3e_general" = "General";
 "lng_m3e_appearance" = "Appearance";
+"lng_m3e_wallpaper_title" = "Chat wallpaper";
+"lng_m3e_wallpaper_reset" = "Restore default Telegram wallpaper";
 "lng_m3e_chats" = "Chats";
 "lng_m3e_other" = "Other";
 "lng_m3e_links" = "Links";

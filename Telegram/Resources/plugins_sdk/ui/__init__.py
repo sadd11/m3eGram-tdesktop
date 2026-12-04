@@ -43,6 +43,23 @@ def _call_async(method, args, callback, plugin=None):
     )
 
 
+def _wallpaper_call(method, args, plugin):
+    result = _call(method, args, plugin)
+    if isinstance(result, dict) and "__error__" in result:
+        raise RuntimeError(result["__error__"])
+    return result
+
+
+def set_wallpaper(path, plugin=None):
+    """Apply an image file as the default chat wallpaper."""
+    return _wallpaper_call("ui.setWallpaper", {"path": str(path)}, plugin)
+
+
+def reset_wallpaper(plugin=None):
+    """Restore the built-in Telegram chat wallpaper."""
+    return _wallpaper_call("ui.resetWallpaper", {}, plugin)
+
+
 def show_overlay(text, plugin=None):
     """Show or update a plain-text overlay inside the active WafGram window."""
     return _call("ui.showOverlay", {"text": text}, plugin)

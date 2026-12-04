@@ -73,6 +73,13 @@ class HelloPlugin(BasePlugin):
 </code></pre>
 <h2>Show an overlay</h2>
 <p>For a persistent text label in the WafGram window, use <code>ui.showOverlay(text)</code> in JavaScript or <code>from ui import show_overlay, hide_overlay</code> in Python. Call <code>show_overlay(text, plugin=self)</code> from your Python plugin. Pass new text to update the label, and call <code>ui.hideOverlay()</code> or <code>hide_overlay(plugin=self)</code> to remove it.</p>
+<h2>Change the chat wallpaper</h2>
+<p>Use these methods from an enabled plugin callback after WafGram has opened a chat window:</p>
+<ul>
+<li>JavaScript: <code>ui.setWallpaper(path)</code> and <code>ui.resetWallpaper()</code>.</li>
+<li>Python: <code>from ui import set_wallpaper, reset_wallpaper</code>, then call <code>set_wallpaper(path, plugin=self)</code> or <code>reset_wallpaper(plugin=self)</code>.</li>
+</ul>
+<p>Pass an absolute path to a local image, such as a PNG or JPEG. These calls affect the default wallpaper for the current theme mode. Individual chats with a custom wallpaper keep their own background. You can also change or restore the wallpaper in <strong>WafGram Settings → Appearance → Chat wallpaper</strong>.</p>
 <h2>Troubleshooting</h2>
 <ul>
 <li>If a plugin fails to load, open <strong>Plugin log</strong> from the Plugins page. Check the filename and error message, then reload after fixing the installed copy.</li>

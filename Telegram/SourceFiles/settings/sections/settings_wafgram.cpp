@@ -9,8 +9,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/platform/base_platform_info.h"
 #include "boxes/about_box.h"
+#include "boxes/background_box.h"
 #include "core/core_settings.h"
+#include "data/data_wall_paper.h"
 #include "lang/lang_keys.h"
+#include "mainwidget.h"
 #include "platform/platform_specific.h"
 #include "settings/sections/settings_advanced.h"
 #include "settings/sections/settings_chat.h"
@@ -626,6 +629,27 @@ const auto kAppearance = BuildHelper({
 	AddCard(builder, [](auto card, const auto &ctx) {
 		AddPageLink(card, ctx, tr::lng_m3e_message_styles(),
 			WafGramSection<WafGramPage::MessageStyles>::Id(), st::menuIconChatBubble);
+	});
+	builder.addSkip();
+	builder.addSubsectionTitle(tr::lng_m3e_wallpaper_title());
+	AddCard(builder, [](auto card, const auto &ctx) {
+		const auto controller = ctx.controller;
+		AddButtonWithIcon(
+			card,
+			tr::lng_backgrounds_header(),
+			st::settingsM3eCardButton,
+			{ &st::menuIconPhoto }
+		)->setClickedCallback([=] {
+			controller->show(Box<BackgroundBox>(controller));
+		});
+		AddButtonWithIcon(
+			card,
+			tr::lng_m3e_wallpaper_reset(),
+			st::settingsM3eCardButton,
+			{ &st::menuIconRestore }
+		)->setClickedCallback([=] {
+			controller->content()->setChatBackground(Data::DefaultWallPaper());
+		});
 	});
 	builder.addSkip();
 	builder.addSubsectionTitle(tr::lng_m3e_blur_title());

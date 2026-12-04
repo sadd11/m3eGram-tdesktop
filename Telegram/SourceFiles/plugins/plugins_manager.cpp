@@ -18,9 +18,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_peer_id.h"
 #include "data/data_session.h"
 #include "data/data_thread.h"
+#include "data/data_wall_paper.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "mainwidget.h"
 #include "mainwindow.h"
 #include "styles/palette.h"
 #include "main/main_account.h"
@@ -28,6 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "settings.h"
 #include "ui/boxes/confirm_box.h"
+#include "ui/image/image_prepare.h"
 #include "window/window_controller.h"
 #include "window/window_session_controller.h"
 
@@ -1262,7 +1265,36 @@ QVariant Manager::hostCallFromPlugin(
 		}
 		return QVariant();
 	};
-	if (method == u"ui.showOverlay") {
+	if (method == u"ui.setWallpaper" || method == u"ui.resetWallpaper") {
+		if (!findLoaded(pluginId)) {
+			return fail(u"Plugin is not loaded"_q);
+		}
+		const auto window = Core::App().activeWindow();
+		const auto controller = window ? window->sessionController() : nullptr;
+		if (!controller) {
+			return fail(u"No active window"_q);
+		}
+		const auto content = controller->content();
+		if (method == u"ui.resetWallpaper") {
+			content->setChatBackground(Data::DefaultWallPaper());
+			return true;
+		}
+		const auto path = args.value(u"path"_q).toString();
+		const auto file = QFileInfo(path);
+		if (!file.isAbsolute() || !file.isFile()) {
+			return fail(u"Wallpaper must be an absolute path to an image file"_q);
+		}
+		auto image = Images::Read({
+			.path = path,
+			.maxSize = QSize(4096, 4096),
+			.forceOpaque = true,
+		}).image;
+		if (image.isNull()) {
+			return fail(u"Could not read the wallpaper image"_q);
+		}
+		content->setChatBackground(Data::CustomWallPaper(), std::move(image));
+		return true;
+	} else if (method == u"ui.showOverlay") {
 		if (pluginId.isEmpty()) {
 			return fail(u"No plugin identity"_q);
 		}

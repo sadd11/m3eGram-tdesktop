@@ -34,6 +34,8 @@
 "lng_m3e_categories" = "Разделы";
 "lng_m3e_general" = "Основные";
 "lng_m3e_appearance" = "Внешний вид";
+"lng_m3e_wallpaper_title" = "Обои чата";
+"lng_m3e_wallpaper_reset" = "Вернуть стандартные обои Telegram";
 "lng_m3e_chats" = "Чаты";
 "lng_m3e_other" = "Другое";
 "lng_m3e_links" = "Ссылки";
