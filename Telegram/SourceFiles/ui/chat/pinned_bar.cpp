@@ -21,7 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Ui {
 
 // WafGram: translucent tint over the frosted pinned bar backdrop.
-constexpr auto kPanelBackdropTintAlpha = 185;
+constexpr auto kPanelBackdropTintAlpha = 96;
 
 PinnedBar::PinnedBar(
 	not_null<QWidget*> parent,

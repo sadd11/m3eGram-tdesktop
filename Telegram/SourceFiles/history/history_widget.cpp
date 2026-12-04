@@ -247,7 +247,7 @@ constexpr auto kCommonModifiers = 0
 	| Qt::ShiftModifier
 	| Qt::MetaModifier
 	| Qt::ControlModifier;
-constexpr auto kPanelBackdropTintAlpha = 130;
+constexpr auto kPanelBackdropTintAlpha = 84;
 const auto kPsaAboutPrefix = "cloud_lng_about_psa_";
 
 [[nodiscard]] rpl::producer<PeerData*> ActivePeerValue(
@@ -11901,6 +11901,7 @@ QImage HistoryWidget::capturePanelBackdrop(QRect rect) {
 		|| rect.height() > height()) {
 		return QImage();
 	}
+	rect = Ui::PanelBlurSampleRect(rect);
 	auto image = Window::SectionWidget::CaptureBackground(
 		controller(),
 		controller()->currentChatTheme(),

@@ -13,6 +13,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 namespace Ui {
 
+[[nodiscard]] QRect PanelBlurSampleRect(QRect panel);
+
 class LayerWidget;
 class RpWidget;
 

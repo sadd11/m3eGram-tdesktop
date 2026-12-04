@@ -60,6 +60,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/rect.h"
 #include "ui/screen_reader_mode.h"
+#include "ui/effects/layer_backdrop.h"
 #include "ui/ui_utility.h"
 #include "base/timer_rpl.h"
 #include "api/api_bot.h"
@@ -4657,13 +4658,23 @@ bool ChatWidget::contentOverlapped(const QRect &globalRect) {
 }
 
 QImage ChatWidget::capturePanelBackdrop(not_null<QWidget*> panel) {
-	return _theme
-		? CaptureBackground(
-			controller(),
-			_theme.get(),
-			width(),
-			QRect(panel->mapTo(this, QPoint()), panel->size()))
-		: QImage();
+	if (!_theme || panel->size().isEmpty()) {
+		return {};
+	}
+	const auto rect = Ui::PanelBlurSampleRect(
+		QRect(panel->mapTo(this, QPoint()), panel->size()));
+	auto image = CaptureBackground(controller(), _theme.get(), width(), rect);
+	const auto part = rect.intersected(_scroll->geometry());
+	if (!image.isNull() && !_scroll->isHidden() && !part.isEmpty()) {
+		auto p = QPainter(&image);
+		Ui::RenderWidget(
+			p,
+			_scroll.get(),
+			part.topLeft() - rect.topLeft(),
+			part.translated(-_scroll->pos()),
+			QWidget::DrawChildren);
+	}
+	return image;
 }
 
 void ChatWidget::paintEvent(QPaintEvent *e) {

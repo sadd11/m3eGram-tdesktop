@@ -144,6 +144,11 @@ void RenderPart(
 
 } // namespace
 
+QRect PanelBlurSampleRect(QRect panel) {
+	const auto margin = style::ConvertScale(32);
+	return panel.adjusted(0, -margin, 0, margin);
+}
+
 QImage CaptureUnderLayer(
 		not_null<LayerWidget*> layer,
 		LayerWidget *underlying,
@@ -390,8 +395,17 @@ void LayerBackdrop::cache() {
 		_caching = false;
 		return;
 	}
+	const auto ratio = image.devicePixelRatio();
+	const auto panelSize = _owner->size() * ratio;
+	const auto padded = strength
+		&& image.size() == PanelBlurSampleRect(_owner->rect()).size() * ratio;
 	crl::async([=, image = std::move(image)]() mutable {
 		auto result = ProcessBackground(std::move(image), alpha, scale, strength);
+		if (padded) {
+			result = result.copy(QRect(
+				QPoint(0, (result.height() - panelSize.height()) / 2),
+				panelSize));
+		}
 		crl::on_main([=, result = std::move(result)]() mutable {
 			if (const auto strong = weak.get()) {
 				strong->ready(

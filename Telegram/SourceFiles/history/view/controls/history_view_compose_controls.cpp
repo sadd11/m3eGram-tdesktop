@@ -166,7 +166,7 @@ constexpr auto kStarEffectScaleMax = 0.7;
 
 // WafGram: alpha for the compose-area background fills so the frosted
 // HistoryWidget::_composeBackdrop blur stays visible through them.
-constexpr auto kComposeAreaBgAlpha = 130;
+constexpr auto kComposeAreaBgAlpha = 84;
 
 constexpr auto kCommonModifiers = 0
 	| Qt::ShiftModifier
