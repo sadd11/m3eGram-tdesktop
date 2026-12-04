@@ -11912,15 +11912,18 @@ QImage HistoryWidget::capturePanelBackdrop(QRect rect) {
 	}
 	auto p = QPainter(&image);
 
-	// Message list pixels (the scroll spans the whole widget now).
-	const auto scrollPos = _scroll->pos();
-	const auto part = rect.intersected(QRect(scrollPos, _scroll->size()));
+	// Render the moving list itself so the scroll area cannot cover the
+	// wallpaper or clip the sample to a different child paint region.
+	const auto listPos = _list->mapTo(this, QPoint());
+	const auto part = rect
+		.intersected(_scroll->geometry())
+		.intersected(QRect(listPos, _list->size()));
 	if (!part.isEmpty()) {
 		Ui::RenderWidget(
 			p,
-			_scroll.data(),
+			_list.data(),
 			part.topLeft() - rect.topLeft(),
-			part.translated(-scrollPos),
+			part.translated(-listPos),
 			QWidget::DrawChildren);
 	}
 	p.end();

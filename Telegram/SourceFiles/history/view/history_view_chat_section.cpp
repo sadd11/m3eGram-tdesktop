@@ -489,6 +489,7 @@ ChatWidget::ChatWidget(
 	}) | rpl::flatten_latest();
 	rpl::merge(
 		std::move(backgroundChanges),
+		_scroll->scrolls(),
 		Core::liveBackgroundChanges().events()
 	) | rpl::on_next([=] {
 		_composeControls->invalidateBackdrop();
@@ -4661,17 +4662,32 @@ QImage ChatWidget::capturePanelBackdrop(not_null<QWidget*> panel) {
 	if (!_theme || panel->size().isEmpty()) {
 		return {};
 	}
-	const auto rect = Ui::PanelBlurSampleRect(
-		QRect(panel->mapTo(this, QPoint()), panel->size()));
+	const auto panelRect = QRect(panel->mapTo(this, QPoint()), panel->size());
+	const auto rect = Ui::PanelBlurSampleRect(panelRect);
 	auto image = CaptureBackground(controller(), _theme.get(), width(), rect);
-	const auto part = rect.intersected(_scroll->geometry());
-	if (!image.isNull() && !_scroll->isHidden() && !part.isEmpty()) {
+	if (image.isNull() || !_inner || _scroll->isHidden()) {
+		return image;
+	}
+
+	// The thread viewport ends at the panels. Sample the nearest rows
+	// for panels outside that viewport, keeping the wallpaper stationary.
+	const auto viewport = _scroll->geometry();
+	const auto shift = (panelRect.bottom() < viewport.top())
+		? viewport.top() - panelRect.top()
+		: (panelRect.top() > viewport.bottom())
+		? viewport.bottom() - panelRect.bottom()
+		: 0;
+	const auto sample = rect.translated(0, shift);
+	const auto listPos = _inner->mapTo(this, QPoint());
+	const auto part = sample.intersected(viewport).intersected(
+		QRect(listPos, _inner->size()));
+	if (!part.isEmpty()) {
 		auto p = QPainter(&image);
 		Ui::RenderWidget(
 			p,
-			_scroll.get(),
-			part.topLeft() - rect.topLeft(),
-			part.translated(-_scroll->pos()),
+			_inner.data(),
+			part.topLeft() - sample.topLeft(),
+			part.translated(-listPos),
 			QWidget::DrawChildren);
 	}
 	return image;
