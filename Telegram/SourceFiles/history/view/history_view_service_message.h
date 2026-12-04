@@ -127,8 +127,7 @@ public:
 		const Ui::Text::String &text,
 		const QRect &textRect);
 
-private:
-	static std::vector<int> CountLineWidths(
+	[[nodiscard]] static std::vector<int> CountLineWidths(
 		const Ui::Text::String &text,
 		const QRect &textRect);
 

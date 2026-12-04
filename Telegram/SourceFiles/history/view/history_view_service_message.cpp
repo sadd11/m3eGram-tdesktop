@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_service_message.h"
+#include "ui/chat/message_bubble.h"
 
 #include "history/view/media/history_view_media.h"
 #include "history/view/reactions/history_view_reactions.h"
@@ -702,15 +703,44 @@ void Service::draw(Painter &p, const PaintContext &context) const {
 		const auto trect = QRect(g.left(), g.top(), g.width(), g.height() - mediaSkip)
 			- st::msgServicePadding;
 
-		p.translate(0, g.top() - st::msgServiceMargin.top());
-		ServiceMessagePainter::PaintComplexBubble(
-			p,
-			context.st,
-			g.left(),
-			g.width(),
-			text(),
-			trect);
-		p.translate(0, -g.top() + st::msgServiceMargin.top());
+		const auto glassEnabled = (context.outbg
+			? context.glassOutTint
+			: context.glassInTint) >= 0 && !context.selected();
+		auto paintedGlass = false;
+		if (glassEnabled) {
+			const auto lines = ServiceMessagePainter::CountLineWidths(
+				text(),
+				trect);
+			if (!lines.empty()) {
+				const auto bubbleWidth = *std::max_element(
+					lines.begin(),
+					lines.end())
+					+ st::msgServicePadding.left()
+					+ st::msgServicePadding.right();
+				paintedGlass = Ui::PaintMessageGlass(
+					p,
+					context,
+					QRect(
+						g.x() + (g.width() - bubbleWidth) / 2,
+						g.y(),
+						bubbleWidth,
+						g.height() - mediaSkip),
+					KeyboardRounding(),
+					st->msgServiceBg()->c,
+					st->msgServiceFg()->c);
+			}
+		}
+		if (!paintedGlass) {
+			p.translate(0, g.top() - st::msgServiceMargin.top());
+			ServiceMessagePainter::PaintComplexBubble(
+				p,
+				context.st,
+				g.left(),
+				g.width(),
+				text(),
+				trect);
+			p.translate(0, -g.top() + st::msgServiceMargin.top());
+		}
 
 		p.setBrush(Qt::NoBrush);
 		p.setPen(st->msgServiceFg());
@@ -755,7 +785,16 @@ void Service::draw(Painter &p, const PaintContext &context) const {
 			p.translate(-center);
 		}
 		p.translate(position);
-		media->draw(p, context.translated(-position).withSelection(selection));
+		const auto mediaContext = context.translated(-position);
+		media->draw(p, mediaContext.withSelection(selection));
+		Ui::PaintMessageGlass(
+			p,
+			mediaContext,
+			QRect(QPoint(), QSize(media->width(), media->height())),
+			KeyboardRounding(),
+			st->msgServiceBg()->c,
+			st->msgServiceFg()->c,
+			true);
 		p.translate(-position);
 		if (roll) {
 			p.restore();

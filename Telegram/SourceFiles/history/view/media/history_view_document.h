@@ -64,9 +64,6 @@ public:
 	bool needsBubble() const override {
 		return true;
 	}
-	bool supportsGlassBubble() const override {
-		return true;
-	}
 	bool customInfoLayout() const override {
 		return false;
 	}

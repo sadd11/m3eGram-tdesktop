@@ -444,7 +444,7 @@ void PaintGlassBubble(QPainter &p, const GlassBubble &args) {
 	};
 	const auto edgeWidth = std::min<qreal>(style::ConvertScale(8), limit / 2.);
 	const auto highlight = std::clamp(args.highlight, 0, 100) / 100.;
-	if (!args.wallpaper.isNull() && !args.viewport.isEmpty()) {
+	if (!args.rimOnly && !args.wallpaper.isNull() && !args.viewport.isEmpty()) {
 		const auto viewport = QRectF(args.viewport);
 		const auto target = rect.intersected(viewport);
 		if (!target.isEmpty()) {
@@ -484,7 +484,9 @@ void PaintGlassBubble(QPainter &p, const GlassBubble &args) {
 			p.restore();
 		}
 	}
-	p.fillPath(path, tint);
+	if (!args.rimOnly) {
+		p.fillPath(path, tint);
+	}
 
 	if (highlight > 0. && edgeWidth > 0.) {
 		const auto alpha = int(highlight * 96);
@@ -511,6 +513,35 @@ void PaintGlassBubble(QPainter &p, const GlassBubble &args) {
 		p.strokePath(path, QPen(QBrush(gradient), 1.));
 	}
 	p.restore();
+}
+
+bool PaintMessageGlass(
+		QPainter &p,
+		const ChatPaintContext &context,
+		QRect geometry,
+		BubbleRounding rounding,
+		QColor tint,
+		QColor text,
+		bool rimOnly) {
+	const auto opacity = context.outbg ? context.glassOutTint : context.glassInTint;
+	if (opacity < 0 || context.selected() || geometry.isEmpty()
+		|| !geometry.intersects(context.clip)) {
+		return false;
+	}
+	PaintGlassBubble(p, {
+		.geometry = geometry,
+		.rounding = rounding,
+		.wallpaper = context.glassWallpaper.center,
+		.viewport = context.glassViewport,
+		.tint = tint,
+		.text = text,
+		.opacity = opacity,
+		.highlight = context.glassHighlight,
+		.outline = context.glassOutline,
+		.rimWallpaper = &context.glassWallpaper.rim,
+		.rimOnly = rimOnly,
+	});
+	return true;
 }
 
 void PaintBubble(QPainter &p, const SimpleBubble &args) {

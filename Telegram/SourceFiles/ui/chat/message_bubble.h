@@ -11,6 +11,7 @@ namespace Ui {
 
 class ChatTheme;
 class ChatStyle;
+struct ChatPaintContext;
 
 enum class BubbleCornerRounding : uchar {
 	None,
@@ -145,10 +146,19 @@ struct GlassBubble {
 	int highlight = 65;
 	bool outline = true;
 	const QImage *rimWallpaper = nullptr;
+	bool rimOnly = false;
 };
 
 [[nodiscard]] QImage PrepareGlassWallpaper(QImage image, int blur, int saturation);
 void PaintGlassBubble(QPainter &p, const GlassBubble &args);
+bool PaintMessageGlass(
+	QPainter &p,
+	const ChatPaintContext &context,
+	QRect geometry,
+	BubbleRounding rounding,
+	QColor tint,
+	QColor text,
+	bool rimOnly = false);
 
 void PaintBubble(QPainter &p, const SimpleBubble &args);
 void PaintBubble(QPainter &p, const ComplexBubble &args);

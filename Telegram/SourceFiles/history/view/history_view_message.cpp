@@ -2014,7 +2014,6 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 				}
 			}
 		}
-		const auto glassTint = context.outbg ? context.glassOutTint : context.glassInTint;
 		if (!richPageGaps.empty()) {
 			if (!rich->tornEdges) {
 				rich->tornEdges = std::make_unique<Ui::TornEdgeCache>();
@@ -2027,23 +2026,36 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 					.gaps = richPageGaps,
 					.torn = rich->tornEdges.get(),
 				});
-		} else if (glassTint >= 0 && !context.selected()
-			&& (!mediaDisplayed || media->supportsGlassBubble())
-			&& !rich
-			&& mediaSelectionIntervals.empty()) {
-			Ui::PaintGlassBubble(p, {
-				.geometry = g,
-				.rounding = simple.rounding,
-				.wallpaper = context.glassWallpaper.center,
-				.viewport = context.glassViewport,
-				.tint = stm->msgBg->c,
-				.text = stm->historyTextFg->c,
-				.opacity = glassTint,
-				.highlight = context.glassHighlight,
-				.outline = context.glassOutline,
-				.rimWallpaper = &context.glassWallpaper.rim,
-			});
-		} else {
+			if ((context.outbg ? context.glassOutTint : context.glassInTint) >= 0
+				&& !context.selected()) {
+				const auto &mask = rich->tornEdges->maskTop;
+				const auto edge = mask.height() / int(mask.devicePixelRatio());
+				auto glassRegion = QRegion(g);
+				for (const auto &gap : richPageGaps) {
+					glassRegion -= QRect(
+						g.x(),
+						gap.top - edge,
+						g.width(),
+						gap.height + 2 * edge);
+				}
+				p.save();
+				p.setClipRegion(glassRegion, Qt::IntersectClip);
+				Ui::PaintMessageGlass(
+					p,
+					context,
+					g,
+					simple.rounding,
+					stm->msgBg->c,
+					stm->historyTextFg->c);
+				p.restore();
+			}
+		} else if (!mediaSelectionIntervals.empty() || !Ui::PaintMessageGlass(
+				p,
+				context,
+				g,
+				simple.rounding,
+				stm->msgBg->c,
+				stm->historyTextFg->c)) {
 			Ui::PaintBubble(
 				p,
 				Ui::ComplexBubble{
@@ -2299,6 +2311,20 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 			media->paintBubbleFireworks(p, g, context.now);
 		}
 	} else if (media && media->isDisplayed()) {
+		const auto unwrapped = media->unwrapped();
+		const auto paintGlass = [&](bool rimOnly) {
+			Ui::PaintMessageGlass(
+				p,
+				context,
+				g,
+				countBubbleRounding(messageRounding),
+				stm->msgBg->c,
+				stm->historyTextFg->c,
+				rimOnly);
+		};
+		if (unwrapped) {
+			paintGlass(false);
+		}
 		_lastMediaPosition = g.topLeft();
 		p.translate(g.topLeft());
 		media->draw(p, context.translated(
@@ -2312,6 +2338,9 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 			}
 		}
 		p.translate(-g.topLeft());
+		if (!unwrapped) {
+			paintGlass(true);
+		}
 	}
 
 	p.restoreTextPalette();
