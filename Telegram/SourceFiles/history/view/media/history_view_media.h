@@ -280,6 +280,9 @@ public:
 	virtual void hideSpoilers() {
 	}
 	[[nodiscard]] virtual bool needsBubble() const = 0;
+	[[nodiscard]] virtual bool supportsGlassBubble() const {
+		return false;
+	}
 	[[nodiscard]] virtual bool unwrapped() const {
 		return false;
 	}

@@ -85,6 +85,9 @@ public:
 	}
 	void updateNeedBubbleState() override;
 	bool needsBubble() const override;
+	bool supportsGlassBubble() const override {
+		return (_mode == Mode::Column);
+	}
 	bool customInfoLayout() const override {
 		return (_mode != Mode::Column);
 	}

@@ -2028,7 +2028,9 @@ void Message::draw(Painter &p, const PaintContext &context) const {
 					.torn = rich->tornEdges.get(),
 				});
 		} else if (glassTint >= 0 && !context.selected()
-			&& !mediaDisplayed && !rich && mediaSelectionIntervals.empty()) {
+			&& (!mediaDisplayed || media->supportsGlassBubble())
+			&& !rich
+			&& mediaSelectionIntervals.empty()) {
 			Ui::PaintGlassBubble(p, {
 				.geometry = g,
 				.rounding = simple.rounding,
