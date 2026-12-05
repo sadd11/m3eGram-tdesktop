@@ -2,6 +2,8 @@
 
 Create a plugin as a UTF-8 JavaScript (`.js`) or Python (`.py`) file. The examples below use WafGram’s built-in SDK and work as standalone files.
 
+[Jump to the message sending examples](#send-messages).
+
 ## Install and test
 
 1. Save one of the examples below using the filename shown.
@@ -63,7 +65,7 @@ class HelloPlugin(BasePlugin):
 
 ## API reference
 
-[Lifecycle](#registration-and-lifecycle) · [Hooks](#message-hooks) · [Settings rows](#settings-rows) · [Storage](#settings-and-storage) · [Window and clipboard](#window-and-clipboard) · [Sending](#account-and-sending) · [HTTP](#http-and-asynchronous-results) · [Files](#python-file-helpers) · [Logging and compatibility](#logging-and-compatibility)
+[Lifecycle](#registration-and-lifecycle) · [Hooks](#message-hooks) · [Settings rows](#settings-rows) · [Storage](#settings-and-storage) · [Window and clipboard](#window-and-clipboard) · [Send messages](#send-messages) · [HTTP](#http-and-asynchronous-results) · [Files](#python-file-helpers) · [Logging and compatibility](#logging-and-compatibility)
 
 ## Registration and lifecycle
 
@@ -131,15 +133,67 @@ Python functions in this section are in `ui`. They accept an optional `plugin=se
 - `ui.resetWallpaper()` / `reset_wallpaper()` restores the built-in Telegram wallpaper for that mode. Both wallpaper calls return true on success and raise on failure. Call them after the plugin is loaded and a chat window is open.
 - Python `clipboard_copy(text)` copies plain text to the system clipboard. The JavaScript SDK has no clipboard wrapper.
 
-## Account and sending
+## Send messages
 
-Python functions in this section are in `client_utils` and accept `plugin=self`.
+The desktop SDK sends plain text through your signed-in WafGram account. Call the send method from a plugin callback while an account is active. These methods initiate a send and leave your draft in place. They return no message ID or delivery acknowledgement.
 
-- `client.account()` / `account()` returns the zero-based index of the active account.
-- `client.sendToCurrentChat(text)` / `send_to_current_chat(text)` sends plain text to the chat open in the active window.
-- `client.sendText(peerId, text)` / `send_text(peer_id, text)` sends plain text to a peer already loaded in the active account. Use a Bot API-style ID. Users have positive IDs, basic groups have negative IDs, and channels and supergroups use the channel form (`-1000000000000 - channelId`).
+### Send to the open chat
 
-The send helpers leave the chat draft in place and do not return a message ID or a delivery acknowledgement.
+Install and enable either example below. Open **Saved Messages** first, then open that plugin's settings and click **Send test message**. Each click sends one real message to the chat open in the active window. The plugin sends nothing on load.
+
+**JavaScript · `send_example.js`**
+
+```js
+class SendExample extends Plugin.Base {
+  createSettings() {
+    return [{
+      type: "text",
+      text: "Send test message",
+      on_click: () => client.sendToCurrentChat("Hello from WafGram JavaScript!"),
+    }];
+  }
+}
+
+Plugin.register({ id: "send_example_js", name: "Send example (JavaScript)" },
+                new SendExample());
+```
+
+**Python · `send_example.py`**
+
+```python
+from base_plugin import BasePlugin
+from client_utils import send_to_current_chat
+from ui.settings import Text
+
+__id__ = "send_example_py"
+__name__ = "Send example (Python)"
+
+
+class SendExample(BasePlugin):
+    def create_settings(self):
+        return [Text("Send test message", on_click=self.send_test)]
+
+    def send_test(self, _value):
+        send_to_current_chat("Hello from WafGram Python!", plugin=self)
+```
+
+### Send to a specific chat
+
+Use the same callback, passing the destination's **numeric Bot API chat ID** as the first argument. The chat must already be loaded by the active account. Open it once in WafGram before testing.
+
+```js
+client.sendText(peerId, "Hello from a WafGram plugin!");
+```
+
+```python
+from client_utils import send_text
+
+send_text(peer_id, "Hello from a WafGram plugin!", plugin=self)
+```
+
+Replace `peerId` / `peer_id` with the destination ID. For example, raw user ID `123456` uses `123456`, raw basic group ID `123456` uses `-123456`, and raw channel or supergroup ID `123456` uses `-1000000123456`. These are illustrative IDs. A hook's `params.peerId` uses WafGram's internal representation. To reply to whichever chat is currently open, use the open-chat helper instead.
+
+If the send does not appear, check the active account, the open chat or destination ID, and the account's ability to send messages there. Use `client.account()` in JavaScript or `client_utils.account(plugin=self)` in Python to read the active account's zero-based index.
 
 ## HTTP and asynchronous results
 

@@ -20,6 +20,7 @@
   <main id="main" class="container plugin-guide">
 <h1 id="wafgram-plugin-development">WafGram plugin development</h1>
 <p>Create a plugin as a UTF-8 JavaScript (<code>.js</code>) or Python (<code>.py</code>) file. The examples below use WafGram’s built-in SDK and work as standalone files.</p>
+<p><a href="#send-messages">Jump to the message sending examples</a>.</p>
 <h2 id="install-and-test">Install and test</h2>
 <ol>
   <li>Save one of the examples below using the filename shown.</li>
@@ -72,7 +73,7 @@ class HelloPlugin(BasePlugin):
         return HookResult(strategy=HookStrategy.CANCEL)
 </code></pre>
 <h2 id="api-reference">API reference</h2>
-<p><a href="#registration-and-lifecycle">Lifecycle</a> · <a href="#message-hooks">Hooks</a> · <a href="#settings-rows">Settings rows</a> · <a href="#settings-and-storage">Storage</a> · <a href="#window-and-clipboard">Window and clipboard</a> · <a href="#account-and-sending">Sending</a> · <a href="#http-and-asynchronous-results">HTTP</a> · <a href="#python-file-helpers">Files</a> · <a href="#logging-and-compatibility">Logging and compatibility</a></p>
+<p><a href="#registration-and-lifecycle">Lifecycle</a> · <a href="#message-hooks">Hooks</a> · <a href="#settings-rows">Settings rows</a> · <a href="#settings-and-storage">Storage</a> · <a href="#window-and-clipboard">Window and clipboard</a> · <a href="#send-messages">Send messages</a> · <a href="#http-and-asynchronous-results">HTTP</a> · <a href="#python-file-helpers">Files</a> · <a href="#logging-and-compatibility">Logging and compatibility</a></p>
 <h2 id="registration-and-lifecycle">Registration and lifecycle</h2>
 <ul>
   <li>JavaScript registers one instance with <code>Plugin.register(meta, instance)</code>. Extend <code>Plugin.Base</code> to inherit the hook and settings helpers. Metadata keys are <code>id</code>, <code>name</code>, <code>description</code>, <code>author</code>, <code>version</code> and <code>icon</code>.</li>
@@ -127,14 +128,51 @@ class HelloPlugin(BasePlugin):
   <li><code>ui.resetWallpaper()</code> / <code>reset_wallpaper()</code> restores the built-in Telegram wallpaper for that mode. Both wallpaper calls return true on success and raise on failure. Call them after the plugin is loaded and a chat window is open.</li>
   <li>Python <code>clipboard_copy(text)</code> copies plain text to the system clipboard. The JavaScript SDK has no clipboard wrapper.</li>
 </ul>
-<h2 id="account-and-sending">Account and sending</h2>
-<p>Python functions in this section are in <code>client_utils</code> and accept <code>plugin=self</code>.</p>
-<ul>
-  <li><code>client.account()</code> / <code>account()</code> returns the zero-based index of the active account.</li>
-  <li><code>client.sendToCurrentChat(text)</code> / <code>send_to_current_chat(text)</code> sends plain text to the chat open in the active window.</li>
-  <li><code>client.sendText(peerId, text)</code> / <code>send_text(peer_id, text)</code> sends plain text to a peer already loaded in the active account. Use a Bot API-style ID. Users have positive IDs, basic groups have negative IDs, and channels and supergroups use the channel form (<code>-1000000000000 - channelId</code>).</li>
-</ul>
-<p>The send helpers leave the chat draft in place and do not return a message ID or a delivery acknowledgement.</p>
+<span id="account-and-sending"></span>
+<h2 id="send-messages">Send messages</h2>
+<p>The desktop SDK sends plain text through your signed-in WafGram account. Call the send method from a plugin callback while an account is active. These methods initiate a send and leave your draft in place. They return no message ID or delivery acknowledgement.</p>
+<h3 id="send-to-the-open-chat">Send to the open chat</h3>
+<p>Install and enable either example below. Open <strong>Saved Messages</strong> first, then open that plugin&#x27;s settings and click <strong>Send test message</strong>. Each click sends one real message to the chat open in the active window. The plugin sends nothing on load.</p>
+<p><strong>JavaScript · <code>send_example.js</code></strong></p>
+<pre><code class="language-js">class SendExample extends Plugin.Base {
+  createSettings() {
+    return [{
+      type: &quot;text&quot;,
+      text: &quot;Send test message&quot;,
+      on_click: () =&gt; client.sendToCurrentChat(&quot;Hello from WafGram JavaScript!&quot;),
+    }];
+  }
+}
+
+Plugin.register({ id: &quot;send_example_js&quot;, name: &quot;Send example (JavaScript)&quot; },
+                new SendExample());
+</code></pre>
+<p><strong>Python · <code>send_example.py</code></strong></p>
+<pre><code class="language-python">from base_plugin import BasePlugin
+from client_utils import send_to_current_chat
+from ui.settings import Text
+
+__id__ = &quot;send_example_py&quot;
+__name__ = &quot;Send example (Python)&quot;
+
+
+class SendExample(BasePlugin):
+    def create_settings(self):
+        return [Text(&quot;Send test message&quot;, on_click=self.send_test)]
+
+    def send_test(self, _value):
+        send_to_current_chat(&quot;Hello from WafGram Python!&quot;, plugin=self)
+</code></pre>
+<h3 id="send-to-a-specific-chat">Send to a specific chat</h3>
+<p>Use the same callback, passing the destination&#x27;s <strong>numeric Bot API chat ID</strong> as the first argument. The chat must already be loaded by the active account. Open it once in WafGram before testing.</p>
+<pre><code class="language-js">client.sendText(peerId, &quot;Hello from a WafGram plugin!&quot;);
+</code></pre>
+<pre><code class="language-python">from client_utils import send_text
+
+send_text(peer_id, &quot;Hello from a WafGram plugin!&quot;, plugin=self)
+</code></pre>
+<p>Replace <code>peerId</code> / <code>peer_id</code> with the destination ID. For example, raw user ID <code>123456</code> uses <code>123456</code>, raw basic group ID <code>123456</code> uses <code>-123456</code>, and raw channel or supergroup ID <code>123456</code> uses <code>-1000000123456</code>. These are illustrative IDs. A hook&#x27;s <code>params.peerId</code> uses WafGram&#x27;s internal representation. To reply to whichever chat is currently open, use the open-chat helper instead.</p>
+<p>If the send does not appear, check the active account, the open chat or destination ID, and the account&#x27;s ability to send messages there. Use <code>client.account()</code> in JavaScript or <code>client_utils.account(plugin=self)</code> in Python to read the active account&#x27;s zero-based index.</p>
 <h2 id="http-and-asynchronous-results">HTTP and asynchronous results</h2>
 <ul>
   <li>JavaScript <code>http.get(url, {headers})</code> and <code>http.post(url, {headers, body, json})</code> return a promise. Options are optional.</li>
