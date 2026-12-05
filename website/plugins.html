@@ -18,16 +18,16 @@
     </div>
   </header>
   <main id="main" class="container plugin-guide">
-<h1>WafGram plugin development</h1>
+<h1 id="wafgram-plugin-development">WafGram plugin development</h1>
 <p>Create a plugin as a UTF-8 JavaScript (<code>.js</code>) or Python (<code>.py</code>) file. The examples below use WafGram’s built-in SDK and work as standalone files.</p>
-<h2>Install and test</h2>
+<h2 id="install-and-test">Install and test</h2>
 <ol>
-<li>Save one of the examples below using the filename shown.</li>
-<li>In WafGram, open <strong>Settings → WafGram Settings → Plugins</strong>. Choose <strong>Install plugin from file…</strong>, select the file, then enable the plugin if its switch is off. Python plugins may download the Python runtime the first time you enable one.</li>
-<li>Test in <strong>Saved Messages</strong>. Type the command for your example and press Send. The hook shows a local toast and cancels sending the command.</li>
-<li>After changing a file, open <strong>Open plugins folder</strong>, edit the installed copy, then choose <strong>Reload plugins</strong>.</li>
+  <li>Save one of the examples below using the filename shown.</li>
+  <li>In WafGram, open <strong>Settings → WafGram Settings → Plugins</strong>. Choose <strong>Install plugin from file…</strong>, select the file, then enable the plugin if its switch is off. Python plugins may download the Python runtime the first time you enable one.</li>
+  <li>Test in <strong>Saved Messages</strong>. Type the command for your example and press Send. The hook shows a local toast and cancels sending the command.</li>
+  <li>After changing a file, open <strong>Open plugins folder</strong>, edit the installed copy, then choose <strong>Reload plugins</strong>.</li>
 </ol>
-<h2>JavaScript</h2>
+<h2 id="javascript">JavaScript</h2>
 <p>Save as <code>hello_js.js</code>, then try <code>.hello-js</code>. Give each plugin a unique ID in <code>Plugin.register()</code>.</p>
 <pre><code class="language-js">class HelloPlugin extends Plugin.Base {
   onLoad() {
@@ -49,7 +49,7 @@ Plugin.register({
   author: &quot;Your name&quot;,
 }, new HelloPlugin());
 </code></pre>
-<h2>Python</h2>
+<h2 id="python">Python</h2>
 <p>Save as <code>hello_python.py</code>, then try <code>.hello-py</code>. Declare metadata at module level and subclass <code>BasePlugin</code>. WafGram supplies <code>base_plugin</code> and <code>ui</code> when it loads the file.</p>
 <pre><code class="language-python">from base_plugin import BasePlugin, HookResult, HookStrategy
 from ui import show_toast
@@ -71,20 +71,103 @@ class HelloPlugin(BasePlugin):
         show_toast(&quot;Hello from Python!&quot;, plugin=self)
         return HookResult(strategy=HookStrategy.CANCEL)
 </code></pre>
-<h2>Show an overlay</h2>
-<p>For a persistent text label in the WafGram window, use <code>ui.showOverlay(text)</code> in JavaScript or <code>from ui import show_overlay, hide_overlay</code> in Python. Call <code>show_overlay(text, plugin=self)</code> from your Python plugin. Pass new text to update the label, and call <code>ui.hideOverlay()</code> or <code>hide_overlay(plugin=self)</code> to remove it.</p>
-<h2>Change the chat wallpaper</h2>
-<p>Use these methods from an enabled plugin callback after WafGram has opened a chat window:</p>
+<h2 id="api-reference">API reference</h2>
+<p><a href="#registration-and-lifecycle">Lifecycle</a> · <a href="#message-hooks">Hooks</a> · <a href="#settings-rows">Settings rows</a> · <a href="#settings-and-storage">Storage</a> · <a href="#window-and-clipboard">Window and clipboard</a> · <a href="#account-and-sending">Sending</a> · <a href="#http-and-asynchronous-results">HTTP</a> · <a href="#python-file-helpers">Files</a> · <a href="#logging-and-compatibility">Logging and compatibility</a></p>
+<h2 id="registration-and-lifecycle">Registration and lifecycle</h2>
 <ul>
-<li>JavaScript: <code>ui.setWallpaper(path)</code> and <code>ui.resetWallpaper()</code>.</li>
-<li>Python: <code>from ui import set_wallpaper, reset_wallpaper</code>, then call <code>set_wallpaper(path, plugin=self)</code> or <code>reset_wallpaper(plugin=self)</code>.</li>
+  <li>JavaScript registers one instance with <code>Plugin.register(meta, instance)</code>. Extend <code>Plugin.Base</code> to inherit the hook and settings helpers. Metadata keys are <code>id</code>, <code>name</code>, <code>description</code>, <code>author</code>, <code>version</code> and <code>icon</code>.</li>
+  <li>Python subclasses <code>base_plugin.BasePlugin</code>. Set literal module-level values for <code>__id__</code>, <code>__name__</code>, <code>__description__</code>, <code>__author__</code>, <code>__version__</code> and <code>__icon__</code>. If omitted, the ID defaults to the filename stem and the name defaults to the ID. The metadata scanner also recognizes <code>__app_version__</code>, <code>__sdk_version__</code>, <code>__requirements__</code>, <code>__category__</code> and <code>__sdk_min_version__</code>. The desktop loader currently uses only the six display fields.</li>
+  <li><code>onLoad()</code> / <code>on_plugin_load()</code> runs when the plugin is enabled. Register message hooks here.</li>
+  <li><code>onUnload()</code> / <code>on_plugin_unload()</code> runs when the plugin is unloaded. Use it to clean up work started by the plugin.</li>
+  <li><code>onAppEvent(event)</code> / <code>on_app_event(event)</code> receives <code>AppEvent.Start</code> / <code>AppEvent.START</code> after load. JavaScript defines the strings <code>start</code>, <code>stop</code>, <code>pause</code> and <code>resume</code>. Python defines <code>START=0</code>, <code>STOP=1</code>, <code>PAUSE=2</code> and <code>RESUME=3</code>. The desktop manager currently dispatches only the start event.</li>
+  <li><code>createSettings()</code> / <code>create_settings()</code> returns the rows for the plugin&#x27;s settings page. See <a href="#settings-rows">Settings rows</a>.</li>
 </ul>
-<p>Pass an absolute path to a local image, such as a PNG or JPEG. These calls affect the default wallpaper for the current theme mode. Individual chats with a custom wallpaper keep their own background. You can also change or restore the wallpaper in <strong>WafGram Settings → Appearance → Chat wallpaper</strong>.</p>
-<h2>Troubleshooting</h2>
+<p>The installer also accepts JavaScript ZIP bundles named <code>.jplugin</code>. It installs <code>plugin.js</code>, <code>main.js</code> or the first matching <code>.js</code> entry as a single script. Python accepts <code>.py</code> and <code>.plugin</code> source files and <code>.elyx</code> and <code>.eaf</code> packages. Use the standalone formats for the examples in this guide.</p>
+<h2 id="message-hooks">Message hooks</h2>
+<h3 id="before-sending">Before sending</h3>
+<p>Enable the hook in JavaScript with <code>this.addOnSendMessageHook()</code> and implement <code>onSendMessageHook(params)</code>. In Python call <code>self.add_on_send_message_hook()</code> and implement <code>on_send_message_hook(account, params)</code>.</p>
+<p>The payload contains <code>account</code> (the zero-based index), <code>text</code>, <code>peerId</code>, <code>peerType</code> (<code>user</code>, <code>chat</code> or <code>channel</code>) and <code>replyTo</code> (message ID or <code>0</code>). Python also exposes <code>params.message</code> as an alias for <code>params[&quot;text&quot;]</code>. Hook IDs use WafGram&#x27;s internal representation. The sending helpers below take Bot API IDs.</p>
+<p>Return <code>HookResult({ strategy, params })</code> in JavaScript or <code>HookResult(strategy=..., params=...)</code> from Python&#x27;s <code>base_plugin</code>. Each strategy has the same numeric value in both languages.</p>
 <ul>
-<li>If a plugin fails to load, open <strong>Plugin log</strong> from the Plugins page. Check the filename and error message, then reload after fixing the installed copy.</li>
-<li>WafGram has limited compatibility with Android plugins. Android views and <code>WindowManager</code> overlays need to be rewritten using the desktop SDK. Use the text overlay API above for a text label.</li>
-<li>If a plugin interferes with startup, launch WafGram with <code>-no-plugins</code>, then disable or remove the plugin.</li>
+  <li><code>Default</code> / <code>PASS</code> or <code>DEFAULT</code> (<code>0</code>) leaves the message unchanged and continues the chain. This is the default for <code>HookResult()</code>.</li>
+  <li><code>Cancel</code> / <code>CANCEL</code> (<code>1</code>) stops the send.</li>
+  <li><code>Modify</code> / <code>MODIFY</code> (<code>2</code>) applies a nonempty replacement <code>params.text</code> and continues the chain.</li>
+  <li><code>ModifyFinal</code> / <code>MODIFY_FINAL</code> or <code>FINAL</code> (<code>3</code>) applies the same replacement rule and skips the remaining hooks.</li>
+</ul>
+<p>Python also accepts a dict with <code>strategy</code> and <code>params</code>, or <code>None</code> to pass through. <code>HookResult.to_dict()</code> exposes those two fields. Return promptly and synchronously. The host consumes the replacement text, so extra result fields cannot change recipients, replies or attachments.</p>
+<h3 id="when-a-new-message-is-reported">When a new message is reported</h3>
+<p>Implement <code>onMessageReceived(message)</code> in JavaScript. No registration is required. In Python call <code>self.add_on_new_message_hook()</code> at load time and implement <code>on_new_message_hook(account, params)</code>.</p>
+<p>The payload contains <code>account</code>, <code>msgId</code>, <code>peerId</code>, <code>peerType</code>, <code>senderId</code>, <code>text</code>, <code>date</code> (Unix seconds) and <code>out</code> (whether the message is outgoing). Service messages are omitted. This callback observes the message and its return value is ignored.</p>
+<h2 id="settings-rows">Settings rows</h2>
+<p>JavaScript returns row objects from <code>createSettings()</code>. Python returns dicts with the same fields or row objects from <code>ui.settings</code>.</p>
+<ul>
+  <li><code>header</code> / <code>Header(text=&quot;&quot;)</code> displays a section heading.</li>
+  <li><code>divider</code> / <code>Divider()</code> displays a separator.</li>
+  <li><code>text</code> / <code>Text(text=&quot;&quot;, on_click=callback)</code> displays an action row. <code>on_click(value)</code> receives an empty argument value (<code>null</code> / <code>None</code>).</li>
+  <li><code>switch</code> / <code>Switch(key, text=&quot;&quot;, default=False, on_change=callback)</code> stores a boolean.</li>
+  <li><code>selector</code> / <code>Selector(key, text=&quot;&quot;, items=[...], default=0, on_change=callback)</code> stores a zero-based item index. In Python, <code>options</code> is an alias for <code>items</code>.</li>
+  <li><code>input</code> / <code>Input(key, text=&quot;&quot;, default=None, hint=&quot;&quot;, on_change=callback)</code> stores a string. <code>hint</code> is the placeholder.</li>
+  <li><code>edittext</code> / <code>EditText(key, ...)</code> uses the same fields as <code>input</code> with a taller control.</li>
+</ul>
+<p>Set the JavaScript row discriminator with <code>type</code>. Fields are snake case in both languages. WafGram saves a value under <code>key</code> before calling <code>on_change(value)</code>. Input callbacks may run on each edit. The Python aliases <code>HeaderRow</code>, <code>TextRow</code>, <code>InputRow</code>, <code>SwitchRow</code> and <code>SelectorRow</code> are also available in <code>ui.settings</code>. Row objects expose <code>to_dict()</code>. The Python constructors accept <code>subtext</code> on several row types, but the desktop settings renderer currently ignores it.</p>
+<h2 id="settings-and-storage">Settings and storage</h2>
+<ul>
+  <li>JavaScript uses <code>this.getSetting(key, fallback)</code> and <code>this.setSetting(key, value)</code> for settings. Use <code>storage.get(key, fallback)</code> and <code>storage.set(key, value)</code> for separate plugin data.</li>
+  <li>Python uses <code>self.get_setting(key, default=None)</code>, <code>self.set_setting(key, value)</code>, <code>self.get_storage(key, default=None)</code> and <code>self.set_storage(key, value)</code>.</li>
+  <li>Both stores are scoped to the installed plugin. Use JSON-compatible values such as strings, numbers, booleans, arrays/lists and objects/dicts. Setters persist values across reloads.</li>
+</ul>
+<h2 id="window-and-clipboard">Window and clipboard</h2>
+<p>Python functions in this section are in <code>ui</code>. They accept an optional <code>plugin=self</code> keyword. Pass it explicitly when invoking a helper outside a bound plugin method.</p>
+<ul>
+  <li><code>ui.showToast(text)</code> or <code>ui.bulletin(text)</code> / <code>show_toast(text)</code> displays a transient notification.</li>
+  <li><code>ui.showAlert({text, title})</code> / <code>show_alert(text, title=&quot;&quot;)</code> opens an informational dialog.</li>
+  <li><code>ui.showConfirm({text, title, confirmText, cancelText})</code> / <code>show_confirm(text, title=&quot;&quot;, confirm_text=&quot;&quot;, cancel_text=&quot;&quot;)</code> returns a JavaScript promise or Python <code>Future</code>. The result is <code>true</code> / <code>True</code> when confirmed and <code>false</code> / <code>False</code> when cancelled.</li>
+  <li><code>ui.showOverlay(text)</code> / <code>show_overlay(text)</code> displays one plain-text label per plugin in the active WafGram window. Calling it again replaces the text. The host keeps up to 512 characters. Empty text removes it, as do <code>ui.hideOverlay()</code> / <code>hide_overlay()</code>.</li>
+  <li><code>ui.setWallpaper(path)</code> / <code>set_wallpaper(path)</code> changes the default chat wallpaper for the current theme mode. Pass an absolute path to a readable image, such as PNG or JPEG. Chats with their own wallpapers keep them.</li>
+  <li><code>ui.resetWallpaper()</code> / <code>reset_wallpaper()</code> restores the built-in Telegram wallpaper for that mode. Both wallpaper calls return true on success and raise on failure. Call them after the plugin is loaded and a chat window is open.</li>
+  <li>Python <code>clipboard_copy(text)</code> copies plain text to the system clipboard. The JavaScript SDK has no clipboard wrapper.</li>
+</ul>
+<h2 id="account-and-sending">Account and sending</h2>
+<p>Python functions in this section are in <code>client_utils</code> and accept <code>plugin=self</code>.</p>
+<ul>
+  <li><code>client.account()</code> / <code>account()</code> returns the zero-based index of the active account.</li>
+  <li><code>client.sendToCurrentChat(text)</code> / <code>send_to_current_chat(text)</code> sends plain text to the chat open in the active window.</li>
+  <li><code>client.sendText(peerId, text)</code> / <code>send_text(peer_id, text)</code> sends plain text to a peer already loaded in the active account. Use a Bot API-style ID. Users have positive IDs, basic groups have negative IDs, and channels and supergroups use the channel form (<code>-1000000000000 - channelId</code>).</li>
+</ul>
+<p>The send helpers leave the chat draft in place and do not return a message ID or a delivery acknowledgement.</p>
+<h2 id="http-and-asynchronous-results">HTTP and asynchronous results</h2>
+<ul>
+  <li>JavaScript <code>http.get(url, {headers})</code> and <code>http.post(url, {headers, body, json})</code> return a promise. Options are optional.</li>
+  <li>Python <code>client_utils.http_get(url, headers=None, plugin=None)</code> and <code>http_post(url, body=None, json_body=None, headers=None, plugin=None)</code> return a <code>Future</code>.</li>
+  <li>Python also supplies <code>get(url, headers=..., plugin=...)</code>, <code>post(url, data=..., json=..., headers=..., plugin=...)</code> and <code>request(method, url, **kwargs)</code>. Use GET or POST with <code>request</code>. It routes any method other than GET to POST.</li>
+  <li>Supply a header map of strings. POST sends a nonempty JSON object as <code>application/json</code> or a text body as UTF-8. When using JSON, parse the returned body yourself.</li>
+  <li>Results contain <code>status</code> (HTTP status number) and <code>body</code> (UTF-8 text). HTTP failures with a status code still return this object. Check the status yourself. Transport failures reject the promise or raise <code>RuntimeError</code> when reading the future.</li>
+  <li>Python <code>Future.done()</code> tests completion. <code>Future.result(timeout=None)</code> waits and raises <code>RuntimeError</code> on failure. A timed wait can return <code>None</code> before completion. Avoid blocking the UI thread while waiting for a host result, including a confirmation dialog.</li>
+</ul>
+<h2 id="python-file-helpers">Python file helpers</h2>
+<p>Import these functions from <code>file_utils</code>. They accept <code>plugin=self</code> and use the plugin&#x27;s data directory for relative paths.</p>
+<ul>
+  <li><code>data_dir()</code> creates the per-plugin folder on demand and returns its absolute path, or an empty string when unavailable.</li>
+  <li><code>read(path)</code> reads UTF-8 text and returns <code>None</code> on an I/O error.</li>
+  <li><code>write(path, content)</code> writes UTF-8 text or bytes, creates parent folders and returns a boolean for I/O success.</li>
+  <li><code>exists(path)</code> returns whether the path exists.</li>
+  <li><code>list_dir(path=&quot;&quot;)</code> returns a sorted list of names, or an empty list when the directory is unavailable.</li>
+</ul>
+<p>Keep plugin-owned files under the folder from <code>data_dir()</code>. These are filesystem helpers for Python and do not enforce a security sandbox. JavaScript&#x27;s runtime has no bundled filesystem module or file-helper wrapper.</p>
+<h2 id="logging-and-compatibility">Logging and compatibility</h2>
+<ul>
+  <li>JavaScript <code>console.log(...args)</code>, <code>console.warn(...args)</code> and <code>console.error(...args)</code> write to <strong>Plugin log</strong>. <code>logger.info</code>, <code>logger.debug</code>, <code>logger.warning</code> and <code>logger.error</code> are aliases.</li>
+  <li>Python <code>self.logger.debug(*args)</code>, <code>info(*args)</code>, <code>warning(*args)</code>, <code>error(*args)</code> and <code>log(*args)</code> write through the host logger. <code>base_plugin.Logger(plugin)</code> is the same logger type.</li>
+  <li>Python <code>hook_utils.safe_call(fn, *args, **kwargs)</code> returns the function&#x27;s result or <code>None</code> on exception.</li>
+  <li>Python <code>android_utils.run_on_ui_thread(fn, *args, **kwargs)</code> currently calls the function inline and returns <code>None</code> on exception. It does not schedule work onto another thread. <code>android_utils.Logger(name=&quot;plugin&quot;)</code> and <code>android_utils.log</code> expose <code>d</code>, <code>i</code>, <code>w</code> and <code>e</code> methods that print to Python&#x27;s standard output.</li>
+  <li>The compatibility loader maps <code>from android.widget import Toast</code> and <code>from android.app import AlertDialog</code> to <code>desktop_android</code>. <code>Toast.makeText(context, text, duration).show()</code> shows a desktop toast. <code>LENGTH_SHORT</code> and <code>LENGTH_LONG</code> are accepted constants. <code>AlertDialog.Builder(context)</code> supports <code>setTitle</code>, <code>setMessage</code>, <code>setPositiveButton(text, listener)</code>, <code>setNegativeButton(text, listener)</code>, <code>create()</code> and <code>show()</code>. Listeners can be callable or have an <code>onClick(dialog, which)</code> method. <code>which</code> is <code>-1</code> for confirm and <code>-2</code> for cancel. Android context and toast duration are compatibility arguments.</li>
+  <li>Android views, Java reflection and other Android modules need a desktop rewrite. The public API is documented above. Low-level host dispatch and runtime lifecycle internals can change independently of the SDK.</li>
+</ul>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<ul>
+  <li>If a plugin fails to load, open <strong>Plugin log</strong> from the Plugins page. Check the filename and error message, then reload after fixing the installed copy.</li>
+  <li>WafGram has limited compatibility with Android plugins. Android views and <code>WindowManager</code> overlays need to be rewritten using the desktop SDK. Use the text overlay API above for a text label.</li>
+  <li>If a plugin interferes with startup, launch WafGram with <code>-no-plugins</code>, then disable or remove the plugin.</li>
 </ul>
 <p>For more examples and APIs, see the <a href="https://github.com/wafuv/WafGram/tree/main/Telegram/Resources/plugins_sdk">Python SDK</a>, the <a href="https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_bridge.cpp">JavaScript bridge</a>, and the <a href="https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_manager.cpp">bundled examples</a>.</p>
   </main>

@@ -61,18 +61,115 @@ class HelloPlugin(BasePlugin):
         return HookResult(strategy=HookStrategy.CANCEL)
 ```
 
-## Show an overlay
+## API reference
 
-For a persistent text label in the WafGram window, use `ui.showOverlay(text)` in JavaScript or `from ui import show_overlay, hide_overlay` in Python. Call `show_overlay(text, plugin=self)` from your Python plugin. Pass new text to update the label, and call `ui.hideOverlay()` or `hide_overlay(plugin=self)` to remove it.
+[Lifecycle](#registration-and-lifecycle) · [Hooks](#message-hooks) · [Settings rows](#settings-rows) · [Storage](#settings-and-storage) · [Window and clipboard](#window-and-clipboard) · [Sending](#account-and-sending) · [HTTP](#http-and-asynchronous-results) · [Files](#python-file-helpers) · [Logging and compatibility](#logging-and-compatibility)
 
-## Change the chat wallpaper
+## Registration and lifecycle
 
-Use these methods from an enabled plugin callback after WafGram has opened a chat window:
+- JavaScript registers one instance with `Plugin.register(meta, instance)`. Extend `Plugin.Base` to inherit the hook and settings helpers. Metadata keys are `id`, `name`, `description`, `author`, `version` and `icon`.
+- Python subclasses `base_plugin.BasePlugin`. Set literal module-level values for `__id__`, `__name__`, `__description__`, `__author__`, `__version__` and `__icon__`. If omitted, the ID defaults to the filename stem and the name defaults to the ID. The metadata scanner also recognizes `__app_version__`, `__sdk_version__`, `__requirements__`, `__category__` and `__sdk_min_version__`. The desktop loader currently uses only the six display fields.
+- `onLoad()` / `on_plugin_load()` runs when the plugin is enabled. Register message hooks here.
+- `onUnload()` / `on_plugin_unload()` runs when the plugin is unloaded. Use it to clean up work started by the plugin.
+- `onAppEvent(event)` / `on_app_event(event)` receives `AppEvent.Start` / `AppEvent.START` after load. JavaScript defines the strings `start`, `stop`, `pause` and `resume`. Python defines `START=0`, `STOP=1`, `PAUSE=2` and `RESUME=3`. The desktop manager currently dispatches only the start event.
+- `createSettings()` / `create_settings()` returns the rows for the plugin's settings page. See [Settings rows](#settings-rows).
 
-- JavaScript: `ui.setWallpaper(path)` and `ui.resetWallpaper()`.
-- Python: `from ui import set_wallpaper, reset_wallpaper`, then call `set_wallpaper(path, plugin=self)` or `reset_wallpaper(plugin=self)`.
+The installer also accepts JavaScript ZIP bundles named `.jplugin`. It installs `plugin.js`, `main.js` or the first matching `.js` entry as a single script. Python accepts `.py` and `.plugin` source files and `.elyx` and `.eaf` packages. Use the standalone formats for the examples in this guide.
 
-Pass an absolute path to a local image, such as a PNG or JPEG. These calls affect the default wallpaper for the current theme mode. Individual chats with a custom wallpaper keep their own background. You can also change or restore the wallpaper in **WafGram Settings → Appearance → Chat wallpaper**.
+## Message hooks
+
+### Before sending
+
+Enable the hook in JavaScript with `this.addOnSendMessageHook()` and implement `onSendMessageHook(params)`. In Python call `self.add_on_send_message_hook()` and implement `on_send_message_hook(account, params)`.
+
+The payload contains `account` (the zero-based index), `text`, `peerId`, `peerType` (`user`, `chat` or `channel`) and `replyTo` (message ID or `0`). Python also exposes `params.message` as an alias for `params["text"]`. Hook IDs use WafGram's internal representation. The sending helpers below take Bot API IDs.
+
+Return `HookResult({ strategy, params })` in JavaScript or `HookResult(strategy=..., params=...)` from Python's `base_plugin`. Each strategy has the same numeric value in both languages.
+
+- `Default` / `PASS` or `DEFAULT` (`0`) leaves the message unchanged and continues the chain. This is the default for `HookResult()`.
+- `Cancel` / `CANCEL` (`1`) stops the send.
+- `Modify` / `MODIFY` (`2`) applies a nonempty replacement `params.text` and continues the chain.
+- `ModifyFinal` / `MODIFY_FINAL` or `FINAL` (`3`) applies the same replacement rule and skips the remaining hooks.
+
+Python also accepts a dict with `strategy` and `params`, or `None` to pass through. `HookResult.to_dict()` exposes those two fields. Return promptly and synchronously. The host consumes the replacement text, so extra result fields cannot change recipients, replies or attachments.
+
+### When a new message is reported
+
+Implement `onMessageReceived(message)` in JavaScript. No registration is required. In Python call `self.add_on_new_message_hook()` at load time and implement `on_new_message_hook(account, params)`.
+
+The payload contains `account`, `msgId`, `peerId`, `peerType`, `senderId`, `text`, `date` (Unix seconds) and `out` (whether the message is outgoing). Service messages are omitted. This callback observes the message and its return value is ignored.
+
+## Settings rows
+
+JavaScript returns row objects from `createSettings()`. Python returns dicts with the same fields or row objects from `ui.settings`.
+
+- `header` / `Header(text="")` displays a section heading.
+- `divider` / `Divider()` displays a separator.
+- `text` / `Text(text="", on_click=callback)` displays an action row. `on_click(value)` receives an empty argument value (`null` / `None`).
+- `switch` / `Switch(key, text="", default=False, on_change=callback)` stores a boolean.
+- `selector` / `Selector(key, text="", items=[...], default=0, on_change=callback)` stores a zero-based item index. In Python, `options` is an alias for `items`.
+- `input` / `Input(key, text="", default=None, hint="", on_change=callback)` stores a string. `hint` is the placeholder.
+- `edittext` / `EditText(key, ...)` uses the same fields as `input` with a taller control.
+
+Set the JavaScript row discriminator with `type`. Fields are snake case in both languages. WafGram saves a value under `key` before calling `on_change(value)`. Input callbacks may run on each edit. The Python aliases `HeaderRow`, `TextRow`, `InputRow`, `SwitchRow` and `SelectorRow` are also available in `ui.settings`. Row objects expose `to_dict()`. The Python constructors accept `subtext` on several row types, but the desktop settings renderer currently ignores it.
+
+## Settings and storage
+
+- JavaScript uses `this.getSetting(key, fallback)` and `this.setSetting(key, value)` for settings. Use `storage.get(key, fallback)` and `storage.set(key, value)` for separate plugin data.
+- Python uses `self.get_setting(key, default=None)`, `self.set_setting(key, value)`, `self.get_storage(key, default=None)` and `self.set_storage(key, value)`.
+- Both stores are scoped to the installed plugin. Use JSON-compatible values such as strings, numbers, booleans, arrays/lists and objects/dicts. Setters persist values across reloads.
+
+## Window and clipboard
+
+Python functions in this section are in `ui`. They accept an optional `plugin=self` keyword. Pass it explicitly when invoking a helper outside a bound plugin method.
+
+- `ui.showToast(text)` or `ui.bulletin(text)` / `show_toast(text)` displays a transient notification.
+- `ui.showAlert({text, title})` / `show_alert(text, title="")` opens an informational dialog.
+- `ui.showConfirm({text, title, confirmText, cancelText})` / `show_confirm(text, title="", confirm_text="", cancel_text="")` returns a JavaScript promise or Python `Future`. The result is `true` / `True` when confirmed and `false` / `False` when cancelled.
+- `ui.showOverlay(text)` / `show_overlay(text)` displays one plain-text label per plugin in the active WafGram window. Calling it again replaces the text. The host keeps up to 512 characters. Empty text removes it, as do `ui.hideOverlay()` / `hide_overlay()`.
+- `ui.setWallpaper(path)` / `set_wallpaper(path)` changes the default chat wallpaper for the current theme mode. Pass an absolute path to a readable image, such as PNG or JPEG. Chats with their own wallpapers keep them.
+- `ui.resetWallpaper()` / `reset_wallpaper()` restores the built-in Telegram wallpaper for that mode. Both wallpaper calls return true on success and raise on failure. Call them after the plugin is loaded and a chat window is open.
+- Python `clipboard_copy(text)` copies plain text to the system clipboard. The JavaScript SDK has no clipboard wrapper.
+
+## Account and sending
+
+Python functions in this section are in `client_utils` and accept `plugin=self`.
+
+- `client.account()` / `account()` returns the zero-based index of the active account.
+- `client.sendToCurrentChat(text)` / `send_to_current_chat(text)` sends plain text to the chat open in the active window.
+- `client.sendText(peerId, text)` / `send_text(peer_id, text)` sends plain text to a peer already loaded in the active account. Use a Bot API-style ID. Users have positive IDs, basic groups have negative IDs, and channels and supergroups use the channel form (`-1000000000000 - channelId`).
+
+The send helpers leave the chat draft in place and do not return a message ID or a delivery acknowledgement.
+
+## HTTP and asynchronous results
+
+- JavaScript `http.get(url, {headers})` and `http.post(url, {headers, body, json})` return a promise. Options are optional.
+- Python `client_utils.http_get(url, headers=None, plugin=None)` and `http_post(url, body=None, json_body=None, headers=None, plugin=None)` return a `Future`.
+- Python also supplies `get(url, headers=..., plugin=...)`, `post(url, data=..., json=..., headers=..., plugin=...)` and `request(method, url, **kwargs)`. Use GET or POST with `request`. It routes any method other than GET to POST.
+- Supply a header map of strings. POST sends a nonempty JSON object as `application/json` or a text body as UTF-8. When using JSON, parse the returned body yourself.
+- Results contain `status` (HTTP status number) and `body` (UTF-8 text). HTTP failures with a status code still return this object. Check the status yourself. Transport failures reject the promise or raise `RuntimeError` when reading the future.
+- Python `Future.done()` tests completion. `Future.result(timeout=None)` waits and raises `RuntimeError` on failure. A timed wait can return `None` before completion. Avoid blocking the UI thread while waiting for a host result, including a confirmation dialog.
+
+## Python file helpers
+
+Import these functions from `file_utils`. They accept `plugin=self` and use the plugin's data directory for relative paths.
+
+- `data_dir()` creates the per-plugin folder on demand and returns its absolute path, or an empty string when unavailable.
+- `read(path)` reads UTF-8 text and returns `None` on an I/O error.
+- `write(path, content)` writes UTF-8 text or bytes, creates parent folders and returns a boolean for I/O success.
+- `exists(path)` returns whether the path exists.
+- `list_dir(path="")` returns a sorted list of names, or an empty list when the directory is unavailable.
+
+Keep plugin-owned files under the folder from `data_dir()`. These are filesystem helpers for Python and do not enforce a security sandbox. JavaScript's runtime has no bundled filesystem module or file-helper wrapper.
+
+## Logging and compatibility
+
+- JavaScript `console.log(...args)`, `console.warn(...args)` and `console.error(...args)` write to **Plugin log**. `logger.info`, `logger.debug`, `logger.warning` and `logger.error` are aliases.
+- Python `self.logger.debug(*args)`, `info(*args)`, `warning(*args)`, `error(*args)` and `log(*args)` write through the host logger. `base_plugin.Logger(plugin)` is the same logger type.
+- Python `hook_utils.safe_call(fn, *args, **kwargs)` returns the function's result or `None` on exception.
+- Python `android_utils.run_on_ui_thread(fn, *args, **kwargs)` currently calls the function inline and returns `None` on exception. It does not schedule work onto another thread. `android_utils.Logger(name="plugin")` and `android_utils.log` expose `d`, `i`, `w` and `e` methods that print to Python's standard output.
+- The compatibility loader maps `from android.widget import Toast` and `from android.app import AlertDialog` to `desktop_android`. `Toast.makeText(context, text, duration).show()` shows a desktop toast. `LENGTH_SHORT` and `LENGTH_LONG` are accepted constants. `AlertDialog.Builder(context)` supports `setTitle`, `setMessage`, `setPositiveButton(text, listener)`, `setNegativeButton(text, listener)`, `create()` and `show()`. Listeners can be callable or have an `onClick(dialog, which)` method. `which` is `-1` for confirm and `-2` for cancel. Android context and toast duration are compatibility arguments.
+- Android views, Java reflection and other Android modules need a desktop rewrite. The public API is documented above. Low-level host dispatch and runtime lifecycle internals can change independently of the SDK.
 
 ## Troubleshooting
 

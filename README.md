@@ -44,7 +44,7 @@ Before your first build, add `TDESKTOP_API_ID` and `TDESKTOP_API_HASH` as reposi
 
 ## Plugin development
 
-See the [plugin development guide](docs/plugins.md) for JavaScript and Python examples, installation steps, and the overlay API.
+See the [plugin development guide](docs/plugins.md) for JavaScript and Python examples, installation steps, and the complete SDK API reference.
 
 ## Repository layout
 
