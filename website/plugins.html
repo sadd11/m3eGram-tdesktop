@@ -73,6 +73,7 @@ class HelloPlugin(BasePlugin):
         return HookResult(strategy=HookStrategy.CANCEL)
 </code></pre>
 <h2 id="api-reference">API reference</h2>
+<p><a href="#plugin-manager-and-package-formats">Plugin manager and package formats</a> · <a href="#what-plugins-can-change">What plugins can change</a> · <a href="#execution-and-event-scope">Execution and event scope</a> · <a href="#javascript-host-bridge">JavaScript host bridge</a></p>
 <p><a href="#registration-and-lifecycle">Lifecycle</a> · <a href="#message-hooks">Hooks</a> · <a href="#settings-rows">Settings rows</a> · <a href="#settings-and-storage">Storage</a> · <a href="#window-and-clipboard">Window and clipboard</a> · <a href="#send-messages">Send messages</a> · <a href="#http-and-asynchronous-results">HTTP</a> · <a href="#python-file-helpers">Files</a> · <a href="#logging-and-compatibility">Logging and compatibility</a></p>
 <h2 id="registration-and-lifecycle">Registration and lifecycle</h2>
 <ul>
@@ -201,11 +202,45 @@ send_text(peer_id, &quot;Hello from a WafGram plugin!&quot;, plugin=self)
   <li>The compatibility loader maps <code>from android.widget import Toast</code> and <code>from android.app import AlertDialog</code> to <code>desktop_android</code>. <code>Toast.makeText(context, text, duration).show()</code> shows a desktop toast. <code>LENGTH_SHORT</code> and <code>LENGTH_LONG</code> are accepted constants. <code>AlertDialog.Builder(context)</code> supports <code>setTitle</code>, <code>setMessage</code>, <code>setPositiveButton(text, listener)</code>, <code>setNegativeButton(text, listener)</code>, <code>create()</code> and <code>show()</code>. Listeners can be callable or have an <code>onClick(dialog, which)</code> method. <code>which</code> is <code>-1</code> for confirm and <code>-2</code> for cancel. Android context and toast duration are compatibility arguments.</li>
   <li>Android views, Java reflection and other Android modules need a desktop rewrite. The public API is documented above. Low-level host dispatch and runtime lifecycle internals can change independently of the SDK.</li>
 </ul>
+<h2 id="plugin-manager-and-package-formats">Plugin manager and package formats</h2>
+<p>Open <strong>Settings → WafGram Settings → Plugins</strong>. The manager lists discovered plugins, shows their load status and metadata, and lets you enable or disable each plugin. Open a plugin&#x27;s row to see its settings when the plugin provides them. Use <strong>Install plugin from file…</strong> to copy a package into the plugins folder. An existing file with the same installed name is kept. Use <strong>Open plugins folder</strong> to edit or replace a plugin you develop, then <strong>Reload plugins</strong> to rescan the folder and restart enabled plugins.</p>
+<ul>
+  <li><strong>JavaScript source (`.js`)</strong> is loaded as one UTF-8 script. Top-level code can run during discovery, including for disabled JavaScript plugins. Keep message sends, requests and other side effects inside enabled callbacks.</li>
+  <li><strong>JavaScript package (`.jplugin`)</strong> is a ZIP provided to the installer. The installer takes a root <code>plugin.js</code> or <code>main.js</code> when present, otherwise the first matching <code>.js</code> entry, and saves the script as <code>.js</code>. Other archive contents are not installed. Dropping the original <code>.jplugin</code> into the folder skips that extraction step.</li>
+  <li><strong>Python source (`.py`, `.plugin`)</strong> is loaded by embedded CPython. The metadata scanner reads the entry file before executing it. If the interpreter is absent, WafGram downloads a desktop runtime when the first Python plugin is enabled and may show filename-based metadata until the runtime is available.</li>
+  <li><strong>Python ZIP package</strong> can use the <code>.plugin</code> extension. The loader extracts the archive and prefers a root <code>main.py</code> or <code>plugin.py</code>, otherwise it uses the first Python entry. Package and plugin-folder modules can be imported during loading.</li>
+  <li><strong>Elyx and EAF (`.elyx`, `.eaf`)</strong> are extracted packages. Use a root <code>main.py</code> or set <code>main: src/main.py</code> in a root <code>refmap.yml</code>. The extracted root, <code>src</code> and <code>_vendor</code> are on the Python import path during loading. Wheels from the package root or <code>wheels/</code> are extracted into <code>_vendor</code>. Include dependencies compatible with the desktop OS and bundled Python. Metadata requirements do not install dependencies.</li>
+  <li><strong>Persistent data</strong> lives under <code>tdata/plugins</code> in the application&#x27;s working directory. Enablement, settings and storage are keyed by installed filename in <code>state.json</code>. Python file helpers use <code>tdata/plugins/files/&lt;filename-stem&gt;/</code>. Keeping the installed filename makes existing preferences available after edits and reloads.</li>
+  <li><strong>Recovery</strong> is available through the <strong>Safe mode</strong> switch, which takes effect after a restart, or by starting with <code>-no-plugins</code>. When safe mode is active, plugin loading and reloading are skipped. Move a troublesome plugin file out of the plugins folder before returning to normal startup. <strong>Plugin log</strong> shows recent messages and loading errors, with controls to refresh or copy the log.</li>
+</ul>
+<h2 id="what-plugins-can-change">What plugins can change</h2>
+<ul>
+  <li><strong>Messages</strong> can be observed when added, or intercepted before a text send to replace or cancel it. Plugins can also initiate plain-text sends. See <a href="#message-hooks">Message hooks</a> and <a href="#send-messages">Send messages</a>.</li>
+  <li><strong>Plugin interface</strong> can show settings rows, toasts, alerts, confirmation dialogs and a plain-text window overlay. Overlay text is scoped to the plugin and removed on unload. See <a href="#settings-rows">Settings rows</a> and <a href="#window-and-clipboard">Window and clipboard</a>.</li>
+  <li><strong>Chat appearance</strong> can be changed through the default wallpaper of the active theme mode. The API supports setting a local image and restoring Telegram&#x27;s default wallpaper.</li>
+  <li><strong>Data and integrations</strong> include per-plugin settings and storage, HTTP GET and POST, desktop clipboard writes and Python file helpers. The host also exposes the active account index.</li>
+  <li><strong>Additional capabilities without a desktop SDK API</strong> include sending files, editing or deleting messages, searching or enumerating chat history, reading the clipboard, and adding native menu entries, custom widgets or interactive overlays. Loading an Android package does not add Android views, sensors, Java reflection or Telegram Android classes to the desktop runtime.</li>
+</ul>
+<h2 id="javascript-host-bridge">JavaScript host bridge</h2>
+<p>The JavaScript SDK wraps most host operations. Two operations exposed by the host have no named JavaScript wrapper. For those, the current implementation provides the global <code>__hostCall(method, args)</code>. This is a lower-level interface. Prefer the named SDK helpers wherever they exist.</p>
+<ul>
+  <li><code>__hostCall(&quot;ui.clipboardCopy&quot;, {text: &quot;Text to copy&quot;})</code> writes text to the clipboard, matching Python&#x27;s <code>ui.clipboard_copy()</code>.</li>
+  <li><code>__hostCall(&quot;files.dataDir&quot;, {})</code> returns the plugin&#x27;s data directory path or an error object. QuickJS has no bundled filesystem module to open that path.</li>
+  <li>The raw JavaScript bridge returns errors as <code>{__error: &quot;message&quot;}</code>. Some void-returning JavaScript helpers discard this response. In Python, raw host errors use <code>__error__</code>. The wallpaper helpers raise on error in both SDKs. Internal promise registration and runtime callbacks are implementation details.</li>
+</ul>
+<h2 id="execution-and-event-scope">Execution and event scope</h2>
+<ul>
+  <li>JavaScript plugins use QuickJS. A synchronous dispatch has a 2-second budget and a 32 MiB runtime memory limit. The bridge limits serialized values to 8 levels, 4,096 array items and 256 object keys. Use short callbacks and the asynchronous HTTP API for network requests.</li>
+  <li>Python plugins share an embedded interpreter and can use Python&#x27;s standard library. Run only plugins you trust. Keep time-consuming work out of UI callbacks, and pass <code>plugin=self</code> when a helper needs to resolve the calling plugin from another context.</li>
+  <li>The receive hook reports ordinary messages newly added to a loaded account&#x27;s session and can report outgoing messages as well. Use <code>out</code> to distinguish them. It is an event stream, with no history query.</li>
+  <li>Plugin-initiated sends go through the same outgoing hook chain. For a replacement, return <code>Modify</code> / <code>MODIFY</code> from your hook. Calling a send helper directly from that hook can re-enter it. To issue an independent send, use a settings action or another callback.</li>
+  <li>On unload, clean up any work you started. For Python, stop your own workers and timers. The desktop manager sends the start event after load and uses the unload callback for teardown.</li>
+</ul>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <ul>
   <li>If a plugin fails to load, open <strong>Plugin log</strong> from the Plugins page. Check the filename and error message, then reload after fixing the installed copy.</li>
   <li>WafGram has limited compatibility with Android plugins. Android views and <code>WindowManager</code> overlays need to be rewritten using the desktop SDK. Use the text overlay API above for a text label.</li>
-  <li>If a plugin interferes with startup, launch WafGram with <code>-no-plugins</code>, then disable or remove the plugin.</li>
+  <li>If a plugin interferes with startup, use the <a href="#plugin-manager-and-package-formats">recovery steps</a>.</li>
 </ul>
 <p>For more examples and APIs, see the <a href="https://github.com/wafuv/WafGram/tree/main/Telegram/Resources/plugins_sdk">Python SDK</a>, the <a href="https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_bridge.cpp">JavaScript bridge</a>, and the <a href="https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_manager.cpp">bundled examples</a>.</p>
   </main>

@@ -65,6 +65,8 @@ class HelloPlugin(BasePlugin):
 
 ## API reference
 
+[Plugin manager and package formats](#plugin-manager-and-package-formats) · [What plugins can change](#what-plugins-can-change) · [Execution and event scope](#execution-and-event-scope) · [JavaScript host bridge](#javascript-host-bridge)
+
 [Lifecycle](#registration-and-lifecycle) · [Hooks](#message-hooks) · [Settings rows](#settings-rows) · [Storage](#settings-and-storage) · [Window and clipboard](#window-and-clipboard) · [Send messages](#send-messages) · [HTTP](#http-and-asynchronous-results) · [Files](#python-file-helpers) · [Logging and compatibility](#logging-and-compatibility)
 
 ## Registration and lifecycle
@@ -225,10 +227,46 @@ Keep plugin-owned files under the folder from `data_dir()`. These are filesystem
 - The compatibility loader maps `from android.widget import Toast` and `from android.app import AlertDialog` to `desktop_android`. `Toast.makeText(context, text, duration).show()` shows a desktop toast. `LENGTH_SHORT` and `LENGTH_LONG` are accepted constants. `AlertDialog.Builder(context)` supports `setTitle`, `setMessage`, `setPositiveButton(text, listener)`, `setNegativeButton(text, listener)`, `create()` and `show()`. Listeners can be callable or have an `onClick(dialog, which)` method. `which` is `-1` for confirm and `-2` for cancel. Android context and toast duration are compatibility arguments.
 - Android views, Java reflection and other Android modules need a desktop rewrite. The public API is documented above. Low-level host dispatch and runtime lifecycle internals can change independently of the SDK.
 
+## Plugin manager and package formats
+
+Open **Settings → WafGram Settings → Plugins**. The manager lists discovered plugins, shows their load status and metadata, and lets you enable or disable each plugin. Open a plugin's row to see its settings when the plugin provides them. Use **Install plugin from file…** to copy a package into the plugins folder. An existing file with the same installed name is kept. Use **Open plugins folder** to edit or replace a plugin you develop, then **Reload plugins** to rescan the folder and restart enabled plugins.
+
+- **JavaScript source (`.js`)** is loaded as one UTF-8 script. Top-level code can run during discovery, including for disabled JavaScript plugins. Keep message sends, requests and other side effects inside enabled callbacks.
+- **JavaScript package (`.jplugin`)** is a ZIP provided to the installer. The installer takes a root `plugin.js` or `main.js` when present, otherwise the first matching `.js` entry, and saves the script as `.js`. Other archive contents are not installed. Dropping the original `.jplugin` into the folder skips that extraction step.
+- **Python source (`.py`, `.plugin`)** is loaded by embedded CPython. The metadata scanner reads the entry file before executing it. If the interpreter is absent, WafGram downloads a desktop runtime when the first Python plugin is enabled and may show filename-based metadata until the runtime is available.
+- **Python ZIP package** can use the `.plugin` extension. The loader extracts the archive and prefers a root `main.py` or `plugin.py`, otherwise it uses the first Python entry. Package and plugin-folder modules can be imported during loading.
+- **Elyx and EAF (`.elyx`, `.eaf`)** are extracted packages. Use a root `main.py` or set `main: src/main.py` in a root `refmap.yml`. The extracted root, `src` and `_vendor` are on the Python import path during loading. Wheels from the package root or `wheels/` are extracted into `_vendor`. Include dependencies compatible with the desktop OS and bundled Python. Metadata requirements do not install dependencies.
+- **Persistent data** lives under `tdata/plugins` in the application's working directory. Enablement, settings and storage are keyed by installed filename in `state.json`. Python file helpers use `tdata/plugins/files/<filename-stem>/`. Keeping the installed filename makes existing preferences available after edits and reloads.
+- **Recovery** is available through the **Safe mode** switch, which takes effect after a restart, or by starting with `-no-plugins`. When safe mode is active, plugin loading and reloading are skipped. Move a troublesome plugin file out of the plugins folder before returning to normal startup. **Plugin log** shows recent messages and loading errors, with controls to refresh or copy the log.
+
+## What plugins can change
+
+- **Messages** can be observed when added, or intercepted before a text send to replace or cancel it. Plugins can also initiate plain-text sends. See [Message hooks](#message-hooks) and [Send messages](#send-messages).
+- **Plugin interface** can show settings rows, toasts, alerts, confirmation dialogs and a plain-text window overlay. Overlay text is scoped to the plugin and removed on unload. See [Settings rows](#settings-rows) and [Window and clipboard](#window-and-clipboard).
+- **Chat appearance** can be changed through the default wallpaper of the active theme mode. The API supports setting a local image and restoring Telegram's default wallpaper.
+- **Data and integrations** include per-plugin settings and storage, HTTP GET and POST, desktop clipboard writes and Python file helpers. The host also exposes the active account index.
+- **Additional capabilities without a desktop SDK API** include sending files, editing or deleting messages, searching or enumerating chat history, reading the clipboard, and adding native menu entries, custom widgets or interactive overlays. Loading an Android package does not add Android views, sensors, Java reflection or Telegram Android classes to the desktop runtime.
+
+## JavaScript host bridge
+
+The JavaScript SDK wraps most host operations. Two operations exposed by the host have no named JavaScript wrapper. For those, the current implementation provides the global `__hostCall(method, args)`. This is a lower-level interface. Prefer the named SDK helpers wherever they exist.
+
+- `__hostCall("ui.clipboardCopy", {text: "Text to copy"})` writes text to the clipboard, matching Python's `ui.clipboard_copy()`.
+- `__hostCall("files.dataDir", {})` returns the plugin's data directory path or an error object. QuickJS has no bundled filesystem module to open that path.
+- The raw JavaScript bridge returns errors as `{__error: "message"}`. Some void-returning JavaScript helpers discard this response. In Python, raw host errors use `__error__`. The wallpaper helpers raise on error in both SDKs. Internal promise registration and runtime callbacks are implementation details.
+
+## Execution and event scope
+
+- JavaScript plugins use QuickJS. A synchronous dispatch has a 2-second budget and a 32 MiB runtime memory limit. The bridge limits serialized values to 8 levels, 4,096 array items and 256 object keys. Use short callbacks and the asynchronous HTTP API for network requests.
+- Python plugins share an embedded interpreter and can use Python's standard library. Run only plugins you trust. Keep time-consuming work out of UI callbacks, and pass `plugin=self` when a helper needs to resolve the calling plugin from another context.
+- The receive hook reports ordinary messages newly added to a loaded account's session and can report outgoing messages as well. Use `out` to distinguish them. It is an event stream, with no history query.
+- Plugin-initiated sends go through the same outgoing hook chain. For a replacement, return `Modify` / `MODIFY` from your hook. Calling a send helper directly from that hook can re-enter it. To issue an independent send, use a settings action or another callback.
+- On unload, clean up any work you started. For Python, stop your own workers and timers. The desktop manager sends the start event after load and uses the unload callback for teardown.
+
 ## Troubleshooting
 
 - If a plugin fails to load, open **Plugin log** from the Plugins page. Check the filename and error message, then reload after fixing the installed copy.
 - WafGram has limited compatibility with Android plugins. Android views and `WindowManager` overlays need to be rewritten using the desktop SDK. Use the text overlay API above for a text label.
-- If a plugin interferes with startup, launch WafGram with `-no-plugins`, then disable or remove the plugin.
+- If a plugin interferes with startup, use the [recovery steps](#plugin-manager-and-package-formats).
 
 For more examples and APIs, see the [Python SDK](https://github.com/wafuv/WafGram/tree/main/Telegram/Resources/plugins_sdk), the [JavaScript bridge](https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_bridge.cpp), and the [bundled examples](https://github.com/wafuv/WafGram/blob/main/Telegram/SourceFiles/plugins/plugins_manager.cpp).
